@@ -16,7 +16,7 @@ const option = name => (args.includes(name) ? args[args.indexOf(name) + 1] : und
 const apiPort = process.env.API_PORT || '3000';
 const databaseUrl = `postgresql://hrtp_demo:${encodeURIComponent(process.env.POSTGRES_PASSWORD || '')}@127.0.0.1:${process.env.DB_PORT || 5434}/hrtp_demo?schema=public&connection_limit=5&connect_timeout=5&pool_timeout=30&socket_timeout=120`;
 if (!process.env.POSTGRES_PASSWORD) { console.error('Thiếu POSTGRES_PASSWORD trong .env — dự án đã chạy bằng Docker chưa?'); process.exit(1); }
-if (!process.env.DEMO_PASSWORD) { console.error('Đặt DEMO_PASSWORD trong .env (ví dụ DEMO_PASSWORD=Hrtp@Demo2026), rồi chạy lại.'); process.exit(1); }
+if (!process.env.DEMO_PASSWORD) { console.error('Đặt DEMO_PASSWORD trong .env (≥ 12 ký tự, có chữ hoa, chữ thường, chữ số và ký tự đặc biệt), rồi chạy lại.'); process.exit(1); }
 // The Docker database is the demo database; host-side helpers reach it through the published port.
 const env = { ...process.env, DATABASE_URL: databaseUrl, PORT: apiPort, HRTP_SIM_API: `http://127.0.0.1:${apiPort}/api`, HRTP_SIM_USER: 'admin', HRTP_SIM_PASSWORD: process.env.DEMO_PASSWORD };
 

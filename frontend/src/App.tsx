@@ -80,9 +80,6 @@ import { AssistantButton } from "./components/AssistantDrawer";
 import { HandbookWorkspace } from "./components/HandbookWorkspace";
 import uiTokens from "../../docs/config/hrtp-ui-tokens.json";
 
-/** Local demo only (build arg VITE_DEMO_PASSWORD from DEMO_PASSWORD in .env): show the shared demo password in plain
- * text on the login form. Empty in any real deployment, which keeps the masked field. */
-const DEMO_PASSWORD = (import.meta.env.VITE_DEMO_PASSWORD as string | undefined) || undefined;
 const { Header, Sider, Content } = Layout;
 const { Title, Text } = Typography;
 type Route = "employees" | "accounts" | "organization" | "periods" | "settings" | "shifts" | "attendance" | "overtime" | "leave" | "salary-components" | "payroll-configuration" | "employee-pay-plans" | "payroll-inputs" | "payroll" | "audit" | "contracts" | "welfare" | "reports" | "health" | "handbook";
@@ -255,7 +252,6 @@ function Login({ onLogin }: { onLogin: (user: AuthUser) => void }) {
           onFinish={(values) => mutation.mutate(values)}
           disabled={mutation.isPending}
           autoComplete="on"
-          initialValues={DEMO_PASSWORD ? { password: DEMO_PASSWORD } : undefined}
         >
           <Form.Item
             name="username"
@@ -269,7 +265,7 @@ function Login({ onLogin }: { onLogin: (user: AuthUser) => void }) {
             label="Mật khẩu"
             rules={[{ required: true, message: "Nhập mật khẩu." }]}
           >
-            {DEMO_PASSWORD ? <Input autoComplete="current-password" /> : <Input.Password autoComplete="current-password" />}
+            <Input.Password autoComplete="current-password" />
           </Form.Item>
           <Button
             htmlType="submit"
@@ -281,11 +277,6 @@ function Login({ onLogin }: { onLogin: (user: AuthUser) => void }) {
             Đăng nhập
           </Button>
         </Form>
-        {DEMO_PASSWORD && (
-          <Text type="secondary" className="login-note">
-            Bản demo: mọi tài khoản dùng mật khẩu <code>{DEMO_PASSWORD}</code> (vd. <code>kt.all</code>, <code>tt.bn</code>, <code>qd.bn</code>, <code>admin</code>).
-          </Text>
-        )}
       </section>
     </main>
   );

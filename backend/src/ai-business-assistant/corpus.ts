@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 
 // Controlled guidance corpus (AI-02, docs 24 §4): only reviewed chunks with permission metadata are ever retrievable.
 export type HandbookKind = "guide" | "policy";
-export type HandbookCategory = "contracts" | "attendance" | "leave" | "payroll" | "administration";
+export type HandbookCategory = "general" | "contracts" | "attendance" | "leave" | "payroll" | "administration";
 export interface HandbookMetadata { kind: HandbookKind; category: HandbookCategory; scope: string; version?: string }
 export interface CorpusChunk {
   sourceId: string; title: string; section: string; roles: string[]; requiredPermissions: string[]; label: "SIMULATION" | "VERIFIED";
@@ -16,7 +16,7 @@ export interface Corpus { version: string; promptVersion: string; chunks: Corpus
 
 export const defaultCorpusDir = () => resolve(__dirname, "../../../docs/ai-corpus");
 
-const HANDBOOK_CATEGORIES = ["contracts", "attendance", "leave", "payroll", "administration"] as const;
+const HANDBOOK_CATEGORIES = ["general", "contracts", "attendance", "leave", "payroll", "administration"] as const;
 
 function parseHandbookMetadata(entry: Partial<CorpusChunk>, id: string, warnings: string[]): HandbookMetadata | null | undefined {
   if (entry.handbookOnly !== undefined && typeof entry.handbookOnly !== "boolean") {

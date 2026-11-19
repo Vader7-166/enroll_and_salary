@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HRTP · Luồng end-to-end</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lexend:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout: sticky table of contents on the left, one reading column on the right; the month cycle is a vertical swimlane by role. */
+:root {
+  --ink: #172B35;
+  --muted: #596B73;
+  --canvas: #F3F8F8;
+  --surface: #FFFFFF;
+  --line: #DCE7E7;
+  --accent: #007F78;
+  --accent-ink: #00665F;
+  --accent-soft: #E0F2EE;
+  --nav: #081D2B;
+  --nav-text: #CADBE0;
+  --code-bg: #0F2430;
+  --code-text: #D7E7EA;
+
+  --ad-ink: #5E4A85; --ad-bg: #ECE8F8;
+  --kt-ink: #765719; --kt-bg: #F8EDCD;
+  --tt-ink: #00665F; --tt-bg: #E0F2EE;
+  --qd-ink: #315A7A; --qd-bg: #E3EFFB;
+  --sys-ink: #596B73; --sys-bg: #EDF2F4;
+
+  --ok-ink: #23643D; --ok-bg: #E5F4E8;
+  --warn-ink: #865A14; --warn-bg: #FFF2D5;
+  --err-ink: #B3343B; --err-bg: #FCECEF;
+
+  --font-display: "Lexend", "Be Vietnam Pro", "Segoe UI", sans-serif;
+  --font-body: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+  --radius: 12px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ink: #E3EEF0; --muted: #9FB4BA; --canvas: #0B1A22; --surface: #11242E; --line: #22404B;
+    --accent: #4CC3B6; --accent-ink: #80D5C9; --accent-soft: #123C3D;
+    --nav: #06131A; --nav-text: #B5CBD1; --code-bg: #071219; --code-text: #D7E7EA;
+    --ad-ink: #C7B8EE; --ad-bg: #2A2343; --kt-ink: #E9CF8F; --kt-bg: #3A2F14;
+    --tt-ink: #8FE0D4; --tt-bg: #123C3D; --qd-ink: #A9CBEB; --qd-bg: #183149;
+    --sys-ink: #B0C2C8; --sys-bg: #1B313B;
+    --ok-ink: #9ADBB0; --ok-bg: #173826; --warn-ink: #F0CF8A; --warn-bg: #3B2E12; --err-ink: #F2A7AE; --err-bg: #43191E;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --ink: #E3EEF0; --muted: #9FB4BA; --canvas: #0B1A22; --surface: #11242E; --line: #22404B;
+  --accent: #4CC3B6; --accent-ink: #80D5C9; --accent-soft: #123C3D;
+  --nav: #06131A; --nav-text: #B5CBD1; --code-bg: #071219; --code-text: #D7E7EA;
+  --ad-ink: #C7B8EE; --ad-bg: #2A2343; --kt-ink: #E9CF8F; --kt-bg: #3A2F14;
+  --tt-ink: #8FE0D4; --tt-bg: #123C3D; --qd-ink: #A9CBEB; --qd-bg: #183149;
+  --sys-ink: #B0C2C8; --sys-bg: #1B313B;
+  --ok-ink: #9ADBB0; --ok-bg: #173826; --warn-ink: #F0CF8A; --warn-bg: #3B2E12; --err-ink: #F2A7AE; --err-bg: #43191E;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+body { margin: 0; background: var(--canvas); color: var(--ink); font: 15px/1.65 var(--font-body); }
+a { color: var(--accent-ink); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.3; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(28px, 4vw, 38px); font-weight: 700; }
+h2 { font-size: 24px; font-weight: 600; }
+h3 { font-size: 17px; font-weight: 600; }
+p { margin: 0; max-width: 72ch; }
+code, kbd { font-family: var(--font-mono); font-size: .88em; }
+:not(pre) > code { padding: 1px 6px; border-radius: 5px; background: var(--sys-bg); }
+
+.shell { display: grid; grid-template-columns: 250px minmax(0, 1fr); min-height: 100%; }
+.toc { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 28px 18px; background: var(--nav); color: var(--nav-text); }
+.toc .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 24px; color: #fff; font: 700 18px var(--font-display); }
+.toc .brand span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--accent); font-size: 14px; }
+.toc nav { display: grid; gap: 2px; }
+.toc a { display: flex; gap: 10px; padding: 7px 10px; border-radius: 8px; color: var(--nav-text); text-decoration: none; font-size: 14px; }
+.toc a b { min-width: 18px; color: #80D5C9; font-weight: 600; font-variant-numeric: tabular-nums; }
+.toc a:hover { background: #12313E; color: #fff; }
+.toc a.active { background: #10545B; color: #fff; }
+.toc .meta { margin-top: 24px; padding-top: 16px; border-top: 1px solid #1d3a47; font-size: 12px; line-height: 1.6; }
+
+main { display: grid; gap: 56px; max-width: 1080px; padding: 40px clamp(16px, 4vw, 48px) 80px; }
+section { display: grid; gap: 20px; }
+.eyebrow { color: var(--accent-ink); font: 600 12px var(--font-body); letter-spacing: .08em; text-transform: uppercase; }
+.lead { color: var(--muted); font-size: 16px; }
+.head { display: grid; gap: 8px; }
+
+.hero { display: grid; gap: 16px; padding: 28px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.hero .facts { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--sys-bg); color: var(--sys-ink); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.chip.warn { background: var(--warn-bg); color: var(--warn-ink); }
+
+.role { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 6px; font: 600 12px var(--font-body); letter-spacing: .02em; white-space: nowrap; }
+.r-ad { background: var(--ad-bg); color: var(--ad-ink); }
+.r-kt { background: var(--kt-bg); color: var(--kt-ink); }
+.r-tt { background: var(--tt-bg); color: var(--tt-ink); }
+.r-qd { background: var(--qd-bg); color: var(--qd-ink); }
+.r-sys { background: var(--sys-bg); color: var(--sys-ink); }
+
+.roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.role-card { display: grid; gap: 8px; align-content: start; padding: 16px; border: 1px solid var(--line); border-top: 4px solid var(--c); border-radius: var(--radius); background: var(--surface); }
+.role-card h3 { color: var(--c); }
+.role-card p { font-size: 14px; color: var(--muted); }
+.role-card .acct { font-family: var(--font-mono); font-size: 13px; color: var(--ink); }
+
+/* Swimlane */
+.lane-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.lanes { position: relative; display: grid; grid-template-columns: 74px repeat(4, minmax(150px, 1fr)); min-width: 760px; }
+.lanes .lh { position: sticky; top: 0; z-index: 2; padding: 10px; border-bottom: 1px solid var(--line); background: var(--surface); text-align: center; font: 600 13px var(--font-body); }
+.lanes .phase { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 8px 14px; background: var(--sys-bg); color: var(--muted); font: 600 12px var(--font-body); letter-spacing: .06em; text-transform: uppercase; }
+.lanes .phase span { color: var(--ink); text-transform: none; letter-spacing: 0; font-weight: 500; }
+.lanes .no { display: grid; place-items: center; color: var(--muted); font: 600 13px var(--font-mono); border-right: 1px solid var(--line); }
+.lanes .cell { position: relative; z-index: 1; padding: 10px; border-right: 1px dashed var(--line); }
+.lanes .cell:last-child { border-right: 0; }
+.node { display: block; padding: 9px 11px; border: 1px solid transparent; border-radius: 9px; background: var(--bg); color: var(--ink); font-size: 13px; line-height: 1.45; text-decoration: none; }
+.node strong { display: block; color: var(--fg); font-size: 13.5px; }
+.node:hover { border-color: var(--fg); }
+.node.branch { background: var(--surface); border: 1px dashed var(--fg); }
+.lane-svg { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: visible; }
+.lane-svg path { fill: none; stroke: var(--muted); stroke-width: 1.5; opacity: .55; }
+.legend { display: flex; flex-wrap: wrap; gap: 12px; color: var(--muted); font-size: 13px; }
+
+/* Schedule & tables */
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { padding: 10px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { background: var(--sys-bg); color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.when { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+tr.key td { background: var(--accent-soft); }
+
+/* State machines */
+.states { display: grid; gap: 12px; }
+.sm { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 16px; align-items: center; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.sm h3 { font-size: 15px; }
+.sm .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.st { padding: 4px 10px; border-radius: 7px; background: var(--sys-bg); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.st.ok { background: var(--ok-bg); color: var(--ok-ink); }
+.st.lock { background: var(--nav); color: #fff; }
+.st.back { background: var(--warn-bg); color: var(--warn-ink); }
+.arr { color: var(--muted); }
+.sm small { grid-column: 2; color: var(--muted); font-size: 13px; }
+
+/* Code */
+.code { position: relative; border-radius: 10px; background: var(--code-bg); }
+.code pre { margin: 0; padding: 16px 18px; overflow-x: auto; color: var(--code-text); font: 13px/1.7 var(--font-mono); }
+.code pre .c { color: #7F9AA3; }
+.copy { position: absolute; top: 8px; right: 8px; padding: 4px 10px; border: 1px solid #2A4A57; border-radius: 6px; background: #12313E; color: #CADBE0; font: 500 12px var(--font-body); cursor: pointer; }
+.copy:hover { background: #10545B; color: #fff; }
+
+.callout { display: grid; gap: 4px; padding: 14px 16px; border-left: 4px solid var(--fg); border-radius: 0 10px 10px 0; background: var(--bg); font-size: 14px; }
+.callout strong { color: var(--fg); }
+.callout.info { --fg: var(--accent-ink); --bg: var(--accent-soft); }
+.callout.warn { --fg: var(--warn-ink); --bg: var(--warn-bg); }
+
+/* Steps */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.toolbar .label { margin-right: 4px; color: var(--muted); font-size: 13px; }
+.filter { padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: 500 13px var(--font-body); cursor: pointer; }
+.filter[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
+.progress { margin-left: auto; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.progress b { color: var(--ink); }
+.reset { padding: 6px 10px; border: 0; background: none; color: var(--accent-ink); font: 500 13px var(--font-body); cursor: pointer; text-decoration: underline; }
+
+.steps { display: grid; gap: 12px; counter-reset: step; }
+.step { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.step[hidden] { display: none; }
+.step .n { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--bg); color: var(--fg); font: 700 15px var(--font-display); font-variant-numeric: tabular-nums; }
+.step .body { display: grid; gap: 10px; min-width: 0; }
+.step .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.step .top h3 { flex: 1 1 260px; }
+.done-toggle { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; cursor: pointer; }
+.done-toggle input { width: 16px; height: 16px; accent-color: var(--accent); }
+.step.done { opacity: .62; }
+.step.done .top h3 { text-decoration: line-through; text-decoration-color: var(--muted); }
+.path { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+.path .acct { font-family: var(--font-mono); color: var(--muted); }
+.path .crumb { padding: 2px 8px; border-radius: 6px; background: var(--sys-bg); font-weight: 500; }
+.step ol, .step ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.step .result { display: flex; gap: 8px; padding: 8px 12px; border-radius: 8px; background: var(--ok-bg); color: var(--ok-ink); font-size: 14px; }
+.step .pit { display: flex; gap: 8px; padding: 8px 12px; border-radius: 8px; background: var(--warn-bg); color: var(--warn-ink); font-size: 14px; }
+.step .result b, .step .pit b { white-space: nowrap; }
+.s-ad { --fg: var(--ad-ink); --bg: var(--ad-bg); }
+.s-kt { --fg: var(--kt-ink); --bg: var(--kt-bg); }
+.s-tt { --fg: var(--tt-ink); --bg: var(--tt-bg); }
+.s-qd { --fg: var(--qd-ink); --bg: var(--qd-bg); }
+.s-sys { --fg: var(--sys-ink); --bg: var(--sys-bg); }
+.group-title { margin-top: 12px; color: var(--muted); font: 600 12px var(--font-body); letter-spacing: .08em; text-transform: uppercase; }
+
+.rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.rule { display: grid; gap: 6px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); font-size: 14px; }
+.rule h3 { font-size: 15px; }
+.rule p { color: var(--muted); }
+
+.side-flows { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.side { display: grid; gap: 8px; align-content: start; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); font-size: 14px; }
+.side ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+
+footer { color: var(--muted); font-size: 13px; }
+
+@media (max-width: 900px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .toc { position: static; height: auto; padding: 16px; }
+  .toc nav { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  .toc .meta { display: none; }
+  main { padding-top: 24px; }
+  .sm { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .sm small { grid-column: 1; }
+}
+@media (max-width: 480px) {
+  .step { grid-template-columns: minmax(0, 1fr); }
+  .hero { padding: 20px; }
+  .progress { margin-left: 0; width: 100%; }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="toc" aria-label="Mục lục">
+    <div class="brand"><span>HR</span>HRTP</div>
+    <nav id="toc">
+      <a href="#tong-quan"><b>01</b>Tổng quan &amp; vai trò</a>
+      <a href="#luong-tong-the"><b>02</b>Luồng tháng tổng thể</a>
+      <a href="#lich-van-hanh"><b>03</b>Lịch vận hành theo ngày</a>
+      <a href="#trang-thai"><b>04</b>Vòng đời trạng thái</a>
+      <a href="#chuan-bi"><b>05</b>Chuẩn bị môi trường</a>
+      <a href="#thuc-hien"><b>06</b>Thực hiện từng bước</a>
+      <a href="#luong-phu"><b>07</b>Luồng phụ</a>
+      <a href="#nguyen-tac"><b>08</b>Nguyên tắc bất biến</a>
+      <a href="#su-co"><b>09</b>Xử lý sự cố</a>
+      <a href="#kiem-chung"><b>10</b>Kiểm chứng</a>
+    </nav>
+    <div class="meta">Hệ thống Quản lý Chấm công &amp; Tiền lương<br>Phiên bản 0.1.0 · bản demo local<br>Cập nhật 19/11/2026</div>
+  </aside>
+
+  <main>
+    <header class="hero">
+      <p class="eyebrow">Tài liệu vận hành · End-to-end</p>
+      <h1>Từ lịch ca đến phiếu lương: luồng HRTP và cách thực hiện</h1>
+      <p class="lead">Tài liệu mô tả một chu kỳ tháng đầy đủ của HRTP: ai làm gì, ở màn hình nào, theo thứ tự nào, và hệ thống chặn ở đâu. Phần 06 là danh sách thao tác có thể đánh dấu để chạy thử từ đầu đến cuối trên bản demo.</p>
+      <div class="facts">
+        <span class="chip">Kỳ công 26/(N−1) → 25/N</span>
+        <span class="chip">Chi lương ngày 10/(N+1)</span>
+        <span class="chip">Múi giờ Asia/Ho_Chi_Minh</span>
+        <span class="chip">4 vai trò · 4 cơ sở</span>
+        <span class="chip warn">Dữ liệu mô phỏng, chưa phải quy chế thật</span>
+      </div>
+    </header>
+
+    <section id="tong-quan">
+      <div class="head">
+        <p class="eyebrow">01 · Tổng quan</p>
+        <h2>Bốn vai trò, một chuỗi dữ liệu</h2>
+        <p class="lead">Dữ liệu đi một chiều: hồ sơ nhân sự và lịch ca đã duyệt → lượt quẹt gốc → bảng công đã khóa → bảng lương đã khóa → phiếu lương, file chi, báo cáo. Mỗi bước sau chỉ đọc kết quả đã chốt của bước trước. Công nhân là đối tượng dữ liệu, không có tài khoản; mọi thao tác thay công nhân do tổ trưởng hoặc kế toán thực hiện.</p>
+      </div>
+      <div class="roles">
+        <article class="role-card" style="--c: var(--ad-ink)">
+          <h3>AD · Admin</h3>
+          <p>Tài khoản, phân quyền, tham số pháp lý, tạo và mở kỳ công, nhập tệp chấm công, xác nhận đủ nguồn, nhật ký kiểm toán. Không đọc hồ sơ lương.</p>
+          <span class="acct">ad.demo</span>
+        </article>
+        <article class="role-card" style="--c: var(--tt-ink)">
+          <h3>TT · Tổ trưởng</h3>
+          <p>Lập lịch ca, đề nghị OT, lập và duyệt đơn nghỉ, giải trình ngoại lệ công, xác nhận công của tổ.</p>
+          <span class="acct">tt.bn</span>
+        </article>
+        <article class="role-card" style="--c: var(--qd-ink)">
+          <h3>QĐ · Quản đốc</h3>
+          <p>Duyệt lịch ca, duyệt OT, duyệt giải trình, chốt công phân xưởng, theo dõi tỷ lệ vắng.</p>
+          <span class="acct">qd.bn</span>
+        </article>
+        <article class="role-card" style="--c: var(--kt-ink)">
+          <h3>KT · Kế toán</h3>
+          <p>Hồ sơ, hợp đồng, quỹ phép, khóa kỳ công, cấu hình lương, tính, duyệt, khóa bảng lương, BH, thuế, phúc lợi.</p>
+          <span class="acct">kt.bn · kt.all</span>
+        </article>
+      </div>
+    </section>
+
+    <section id="luong-tong-the">
+      <div class="head">
+        <p class="eyebrow">02 · Luồng tháng tổng thể</p>
+        <h2>Ba giai đoạn, mười hai bước</h2>
+        <p class="lead">Mỗi ô nằm trong làn của vai trò thực hiện. Bấm vào ô để tới hướng dẫn chi tiết. Ô viền đứt là nhánh xử lý khi có phát sinh.</p>
+      </div>
+      <div class="lane-wrap">
+        <div class="lanes" id="lanes">
+          <div class="lh">#</div>
+          <div class="lh" style="color: var(--ad-ink)">Admin</div>
+          <div class="lh" style="color: var(--kt-ink)">Kế toán</div>
+          <div class="lh" style="color: var(--tt-ink)">Tổ trưởng</div>
+          <div class="lh" style="color: var(--qd-ink)">Quản đốc</div>
+
+          <div class="phase">Giai đoạn 1 <span>Chuẩn bị &amp; vận hành hằng ngày</span></div>
+          <div class="no">1</div><div class="cell"><a class="node s-ad" style="--fg:var(--ad-ink);--bg:var(--ad-bg)" href="#b1" data-flow><strong>Cấu hình, mở kỳ công</strong>Tham số, tài khoản, kỳ OPEN</a></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+          <div class="no">2</div><div class="cell"></div><div class="cell"><a class="node" style="--fg:var(--kt-ink);--bg:var(--kt-bg)" href="#b2" data-flow><strong>Hồ sơ, hợp đồng</strong>Nhân sự, HĐ, quyết định lương</a></div><div class="cell"></div><div class="cell"></div>
+          <div class="no">3</div><div class="cell"></div><div class="cell"></div><div class="cell"><a class="node" style="--fg:var(--tt-ink);--bg:var(--tt-bg)" href="#b3" data-flow><strong>Lập lịch ca, gửi duyệt</strong>Mẫu xoay ca, phân ca</a></div><div class="cell"></div>
+          <div class="no">4</div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"><a class="node" style="--fg:var(--qd-ink);--bg:var(--qd-bg)" href="#b4" data-flow><strong>Duyệt lịch ca</strong>Không đồng ý → trả TT</a></div>
+          <div class="no">5</div><div class="cell"></div><div class="cell"></div><div class="cell"><a class="node branch" style="--fg:var(--tt-ink)" href="#b5" data-flow><strong>OT, đơn nghỉ</strong>Khi phát sinh; QĐ duyệt OT</a></div><div class="cell"></div>
+          <div class="no">6</div><div class="cell"><a class="node" style="--fg:var(--ad-ink);--bg:var(--ad-bg)" href="#b7" data-flow><strong>Nhập tệp chấm công</strong>Hệ thống ghép vào/ra</a></div><div class="cell"></div><div class="cell"></div><div class="cell"></div>
+          <div class="no">7</div><div class="cell"></div><div class="cell"></div><div class="cell"><a class="node" style="--fg:var(--tt-ink);--bg:var(--tt-bg)" href="#b8" data-flow><strong>Xử lý ngoại lệ</strong>Giải trình, QĐ duyệt</a></div><div class="cell"></div>
+
+          <div class="phase">Giai đoạn 2 <span>Chốt công (ngày 25 – 28)</span></div>
+          <div class="no">8</div><div class="cell"></div><div class="cell"></div><div class="cell"><a class="node" style="--fg:var(--tt-ink);--bg:var(--tt-bg)" href="#b9" data-flow><strong>Xác nhận công tổ</strong>Sau khi AD xác nhận đủ nguồn</a></div><div class="cell"></div>
+          <div class="no">9</div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"><a class="node" style="--fg:var(--qd-ink);--bg:var(--qd-bg)" href="#b10" data-flow><strong>Chốt công phân xưởng</strong>Đối soát XC-01…XC-10</a></div>
+          <div class="no">10</div><div class="cell"></div><div class="cell"><a class="node" style="--fg:var(--kt-ink);--bg:var(--kt-bg)" href="#b11" data-flow><strong>Khóa kỳ công</strong>Snapshot + mã băm, không đảo ngược</a></div><div class="cell"></div><div class="cell"></div>
+
+          <div class="phase">Giai đoạn 3 <span>Tính &amp; chi lương (ngày 28 → 12/N+1)</span></div>
+          <div class="no">11</div><div class="cell"></div><div class="cell"><a class="node" style="--fg:var(--kt-ink);--bg:var(--kt-bg)" href="#b13" data-flow><strong>Tính lương, BH, thuế</strong>Cổng chặn CP-01…CP-09</a></div><div class="cell"></div><div class="cell"></div>
+          <div class="no">12</div><div class="cell"></div><div class="cell"><a class="node" style="--fg:var(--kt-ink);--bg:var(--kt-bg)" href="#b14" data-flow><strong>Duyệt, khóa, kết xuất</strong>Phiếu lương, file chi, báo cáo</a></div><div class="cell"></div><div class="cell"></div>
+          <svg class="lane-svg" id="lane-svg" aria-hidden="true"></svg>
+        </div>
+      </div>
+      <div class="legend"><span>Màu ô theo vai trò thực hiện.</span><span>Đường nối thể hiện thứ tự; mỗi bước chỉ bắt đầu khi bước trước đạt trạng thái yêu cầu.</span></div>
+    </section>
+
+    <section id="lich-van-hanh">
+      <div class="head">
+        <p class="eyebrow">03 · Lịch vận hành</p>
+        <h2>Một tháng làm việc theo ngày</h2>
+        <p class="lead">Kỳ công và kỳ lương mở theo từng cơ sở. Kỳ N chạy từ ngày 26 tháng N−1 đến ngày 25 tháng N; ca đêm ngày 25 vẫn nhận lượt ra sáng ngày 26.</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Thời điểm</th><th>Hoạt động</th><th>Vai trò</th></tr></thead>
+          <tbody>
+            <tr><td class="when">Trước 20/(N−1)</td><td>Tạo kỳ công tháng N ở trạng thái Lập kế hoạch; lập và duyệt lịch ca. Không cần kỳ trước đã khóa.</td><td><span class="role r-ad">AD</span> <span class="role r-tt">TT</span> → <span class="role r-qd">QĐ</span></td></tr>
+            <tr><td class="when">Trước ca đầu tiên</td><td>Chuyển kỳ sang Mở; có thể chạy song song với kỳ trước đang đối soát.</td><td><span class="role r-ad">AD</span></td></tr>
+            <tr><td class="when">Hằng ngày</td><td>Nhập tệp chấm công từng cơ sở, hệ thống ghép vào/ra, xử lý ngoại lệ phát sinh.</td><td><span class="role r-ad">AD</span> <span class="role r-sys">Hệ thống</span> <span class="role r-tt">TT</span></td></tr>
+            <tr><td class="when">Hằng ngày</td><td>Đề nghị và duyệt OT; ghi nhận và duyệt đơn nghỉ.</td><td><span class="role r-tt">TT</span> <span class="role r-qd">QĐ</span></td></tr>
+            <tr><td class="when">25/N</td><td>Ngày công cuối kỳ; vẫn nhận lượt ra ngày 26 của ca đêm ngày 25 và OT nối tiếp.</td><td><span class="role r-ad">AD</span> <span class="role r-sys">Hệ thống</span></td></tr>
+            <tr><td class="when">25 – 27</td><td>Tổ trưởng xác nhận công thực tế của tổ.</td><td><span class="role r-tt">TT</span></td></tr>
+            <tr><td class="when">26 – 28</td><td>Đối chiếu công, OT, nghỉ các tổ; chạy đối soát chéo; chốt bảng công xưởng.</td><td><span class="role r-qd">QĐ</span> <span class="role r-sys">Hệ thống</span></td></tr>
+            <tr class="key"><td class="when">28/N</td><td><strong>Kiểm tra và khóa kỳ công</strong> khi mọi xưởng đã chốt và đủ nguồn; thiếu dữ liệu thì giữ chờ.</td><td><span class="role r-kt">KT</span></td></tr>
+            <tr><td class="when">28 – 02/(N+1)</td><td>Tính lương (bảng nháp), đối chiếu chênh lệch, cổng chặn tuân thủ.</td><td><span class="role r-kt">KT</span></td></tr>
+            <tr><td class="when">02 – 06</td><td>Ký duyệt nội bộ trên bản kết xuất (ngoài hệ thống, nếu quy chế yêu cầu); duyệt bảng lương.</td><td><span class="role r-kt">KT</span></td></tr>
+            <tr><td class="when">06 – 08</td><td>Khóa kỳ lương, xuất file chi lương.</td><td><span class="role r-kt">KT</span></td></tr>
+            <tr class="key"><td class="when">10/(N+1)</td><td><strong>Chi lương</strong> theo file; ngân hàng thực hiện, ngoài hệ thống.</td><td>—</td></tr>
+            <tr><td class="when">10 – 12</td><td>Xuất phiếu lương phát cho người lao động; báo cáo quỹ lương.</td><td><span class="role r-kt">KT</span></td></tr>
+            <tr><td class="when">Trước 20/(N+1)</td><td>Lập danh sách báo tăng/giảm BH; khấu trừ thuế tháng.</td><td><span class="role r-kt">KT</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="trang-thai">
+      <div class="head">
+        <p class="eyebrow">04 · Vòng đời trạng thái</p>
+        <h2>Các trạng thái quyết định bước tiếp theo</h2>
+        <p class="lead">Phần lớn chỗ "không bấm được nút" là do đối tượng chưa ở đúng trạng thái. Đối chiếu bảng này trước khi báo lỗi.</p>
+      </div>
+      <div class="states">
+        <div class="sm"><h3>Kỳ công</h3><div class="flow"><span class="st">Lập kế hoạch</span><span class="arr">→</span><span class="st ok">Mở</span><span class="arr">→</span><span class="st">Đã đóng</span><span class="arr">→</span><span class="st lock">Đã khóa</span></div><small>Tự sang Đã đóng khi mọi xưởng hợp lệ đã chốt. KT có thể trả Đã đóng → Mở trước khi khóa. Chỉ kỳ Mở được ghi kết quả công.</small></div>
+        <div class="sm"><h3>Bảng công</h3><div class="flow"><span class="st">Nháp</span><span class="arr">→</span><span class="st ok">Tổ đã xác nhận</span><span class="arr">→</span><span class="st ok">Xưởng đã chốt</span><span class="arr">→</span><span class="st lock">Đã khóa</span></div><small>Nguồn thay đổi sau xác nhận thì phải xác nhận, chốt lại.</small></div>
+        <div class="sm"><h3>Lịch ca</h3><div class="flow"><span class="st">Nháp</span><span class="arr">→</span><span class="st">Chờ duyệt</span><span class="arr">→</span><span class="st ok">Đã duyệt</span><span class="st back">Trả lại</span></div><small>Chỉ lịch Đã duyệt mới dùng để ghép công. Đổi ca sau duyệt cần QĐ duyệt lại.</small></div>
+        <div class="sm"><h3>Đề nghị OT</h3><div class="flow"><span class="st">Nháp</span><span class="arr">→</span><span class="st">Chờ duyệt</span><span class="arr">→</span><span class="st ok">Đã duyệt</span><span class="st back">Trả lại</span><span class="st back">Từ chối</span></div><small>Vượt trần ngày/tháng/năm thì không duyệt được. Giờ OT đủ điều kiện = giao giữa thực tế và khoảng đã duyệt.</small></div>
+        <div class="sm"><h3>Bảng lương</h3><div class="flow"><span class="st">Nháp</span><span class="arr">→</span><span class="st ok">Đã duyệt</span><span class="arr">→</span><span class="st lock">Đã khóa</span></div><small>Nguồn đổi sau khi duyệt thì tự về Nháp. Khóa cần nhập lại mật khẩu và không mở lại được; sai sót xử lý bằng hồi tố ở kỳ đang mở.</small></div>
+      </div>
+    </section>
+
+    <section id="chuan-bi">
+      <div class="head">
+        <p class="eyebrow">05 · Chuẩn bị môi trường</p>
+        <h2>Dựng bản demo bằng Docker</h2>
+        <p class="lead">Cần Docker Engine có Compose v2 và Node.js 22. Chạy mọi lệnh ở thư mục gốc dự án.</p>
+      </div>
+      <div class="code"><button class="copy" type="button">Sao chép</button><pre><span class="c"># 1. Tạo .env và điền bí mật</span>
+cp .env.example .env
+<span class="c">#   POSTGRES_PASSWORD  → openssl rand -hex 24</span>
+<span class="c">#   HR_DATA_KEY        → openssl rand -base64 32   (giữ bản sao: mất khóa là mất hợp đồng đã mã hóa)</span>
+<span class="c">#   ADMIN_USERNAME / ADMIN_PASSWORD, DEMO_PASSWORD  (≥ 12 ký tự, hoa, thường, số, ký tự đặc biệt)</span>
+
+<span class="c"># 2. Cài thư viện và dựng 4 service: db, backend, frontend, simulator</span>
+npm ci
+docker compose up -d --build --wait
+
+<span class="c"># 3. Seed dữ liệu → tài khoản demo → cấu hình lương mẫu → chấm công lịch sử</span>
+npm run demo:setup
+<span class="c"># npm run demo:setup -- --from 2026-10-01 --to 2026-10-31   (khoảng ngắn, nhanh hơn)</span></pre></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Địa chỉ</th><th>Dùng để</th></tr></thead>
+          <tbody>
+            <tr><td><a href="http://localhost:8080">localhost:8080</a></td><td>Website HRTP</td></tr>
+            <tr><td><code>127.0.0.1:3000/api/health</code></td><td>Kiểm tra API và PostgreSQL</td></tr>
+            <tr><td><code>127.0.0.1:4100</code></td><td>Giả lập máy chấm công; đồng hồ chỉ chạy khi bấm Bắt đầu</td></tr>
+            <tr><td><code>127.0.0.1:5434</code></td><td>PostgreSQL (user/db <code>hrtp_demo</code>)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout info"><strong>Mật khẩu đăng nhập</strong><span>Mọi tài khoản demo (<code>tt.bn</code>, <code>qd.bn</code>, <code>kt.bn</code>, <code>kt.all</code>, <code>ad.demo</code>) dùng mật khẩu mặc định đặt ở <code>DEMO_PASSWORD</code> trong <code>.env</code>. Mật khẩu chỉ nằm trong <code>.env</code>, không hiện trên giao diện. Để trống biến này ở mọi môi trường thật.</span></div>
+      <div class="callout warn"><strong>Sau khi sửa code</strong><span>Chạy <code>docker compose up -d --build</code>, không chỉ <code>restart</code>, rồi tải lại trình duyệt bằng Ctrl+Shift+R. <code>docker compose down -v</code> xóa toàn bộ dữ liệu.</span></div>
+    </section>
+
+    <section id="thuc-hien">
+      <div class="head">
+        <p class="eyebrow">06 · Thực hiện từng bước</p>
+        <h2>Chạy một chu kỳ từ đầu đến cuối</h2>
+        <p class="lead">Mỗi bước ghi tài khoản demo, đường dẫn menu → tab, thao tác, kết quả cần thấy và lỗi hay gặp. Đánh dấu bước đã xong để theo dõi; trạng thái được nhớ trên trình duyệt này.</p>
+      </div>
+      <div class="toolbar" role="group" aria-label="Lọc bước theo vai trò">
+        <span class="label">Vai trò:</span>
+        <button class="filter" type="button" data-role="all" aria-pressed="true">Tất cả</button>
+        <button class="filter" type="button" data-role="ad" aria-pressed="false">Admin</button>
+        <button class="filter" type="button" data-role="tt" aria-pressed="false">Tổ trưởng</button>
+        <button class="filter" type="button" data-role="qd" aria-pressed="false">Quản đốc</button>
+        <button class="filter" type="button" data-role="kt" aria-pressed="false">Kế toán</button>
+        <span class="progress" id="progress" aria-live="polite"></span>
+        <button class="reset" type="button" id="reset">Bỏ đánh dấu</button>
+      </div>
+
+      <div class="steps" id="steps">
+        <p class="group-title">Giai đoạn 1 · Chuẩn bị &amp; vận hành</p>
+
+        <article class="step s-ad" id="b1" data-role="ad">
+          <div class="n">1</div>
+          <div class="body">
+            <div class="top"><h3>Cấu hình hệ thống và mở kỳ công</h3><label class="done-toggle"><input type="checkbox" id="done-b1">Đã xong</label></div>
+            <div class="path"><span class="role r-ad">AD</span><span class="acct">ad.demo</span><span class="crumb">Thiết lập</span><span class="arr">·</span><span class="crumb">Tài khoản</span><span class="arr">·</span><span class="crumb">Kỳ công</span></div>
+            <ol>
+              <li><b>Thiết lập → Tham số pháp lý</b>: kiểm tra lương tối thiểu vùng, mức đóng BH, trần OT còn hiệu lực. Thêm phiên bản mới thay vì sửa bản cũ.</li>
+              <li><b>Tài khoản → Tạo tài khoản</b>: nhập thông tin, mật khẩu tạm, vai trò, đơn vị và ngày hiệu lực. Người dùng mới phải đổi mật khẩu ở lần đăng nhập đầu.</li>
+              <li><b>Kỳ công → Tạo kỳ công</b>: chọn cơ sở và khoảng ngày công (26 → 25), rồi bấm <b>Mở kỳ</b> trước ca đầu tiên.</li>
+            </ol>
+            <div class="result"><b>Kết quả</b><span>Kỳ công của cơ sở ở trạng thái Mở; tham số có phiên bản đúng hiệu lực.</span></div>
+            <div class="pit"><b>Hay gặp</b><span>Khoảng ngày chồng kỳ khác → bị từ chối. Hiệu lực tham số chồng lấn → hệ thống chỉ ra bản ghi bị chồng.</span></div>
+          </div>
+        </article>
+
+        <article class="step s-kt" id="b2" data-role="kt">
+          <div class="n">2</div>
+          <div class="body">
+            <div class="top"><h3>Cập nhật hồ sơ, hợp đồng và quyết định lương</h3><label class="done-toggle"><input type="checkbox" id="done-b2">Đã xong</label></div>
+            <div class="path"><span class="role r-kt">KT</span><span class="acct">kt.bn</span><span class="crumb">Nhân sự</span><span class="arr">→</span><span class="crumb">mở hồ sơ</span><span class="arr">→</span><span class="crumb">Hợp đồng · Quyết định lương · Hồ sơ lương &amp; thuế</span></div>
+            <ol>
+              <li>Tìm nhân viên theo mã hoặc họ tên, mở hồ sơ.</li>
+              <li>Tab <b>Hợp đồng</b>: lập HĐ thử việc (lương ≥ 85% lương chính thức) hoặc HĐLĐ, phụ lục.</li>
+              <li>Tab <b>Quyết định lương</b> và <b>Lịch sử đơn vị</b>: ghi thay đổi lương, điều chuyển theo ngày hiệu lực.</li>
+              <li>Tab <b>Hồ sơ lương &amp; thuế</b>: CCCD, MST, số sổ BHXH, tài khoản nhận lương, người phụ thuộc.</li>
+            </ol>
+            <div class="result"><b>Kết quả</b><span>Hồ sơ đủ dữ liệu để tính lương, BH, thuế. Dữ liệu nhạy cảm được mã hóa, mọi lần đọc có nhật ký.</span></div>
+            <div class="pit"><b>Hay gặp</b><span>Quyết định có hiệu lực vào kỳ lương đã khóa → sinh ứng viên hồi tố (xem Luồng phụ), không sửa kỳ cũ.</span></div>
+          </div>
+        </article>
+
+        <article class="step s-tt" id="b3" data-role="tt">
+          <div class="n">3</div>
+          <div class="body">
+            <div class="top"><h3>Lập lịch ca của tổ và gửi duyệt</h3><label class="done-toggle"><input type="checkbox" id="done-b3">Đã xong</label></div>
+            <div class="path"><span class="role r-tt">TT</span><span class="acct">tt.bn</span><span class="crumb">Ca &amp; phân ca</span><span class="arr">→</span><span class="crumb">Mẫu xoay ca · Lập &amp; duyệt</span></div>
+            <ol>
+              <li>Chọn tổ, kỳ và mẫu xoay ca; sinh lịch theo mẫu, phân ca hàng loạt hoặc sao chép kỳ trước.</li>
+              <li>Sửa từng người, từng ngày nếu cần; hệ thống kiểm tra trùng lịch, thời gian nghỉ giữa hai ca.</li>
+              <li>Bấm gửi duyệt khi không còn xung đột.</li>
+            </ol>
+            <div class="result"><b>Kết quả</b><span>Lịch ở trạng thái Chờ duyệt, Quản đốc nhận thông báo.</span></div>
+            <div class="pit"><b>Hay gặp</b><span>Lượt quẹt không được ghép thành công vì lịch chưa Đã duyệt. Ca 22:00–06:00 thuộc ngày bắt đầu ca.</span></div>
+          </div>
+        </article>
+
+        <article class="step s-qd" id="b4" data-role="qd">
+          <div class="n">4</div>
+          <div class="body">
+            <div class="top"><h3>Duyệt hoặc trả lại lịch ca</h3><label class="done-toggle"><input type="checkbox" id="done-b4">Đã xong</label></div>
+            <div class="path"><span class="role r-qd">QĐ</span><span class="acct">qd.bn</span><span class="crumb">Ca &amp; phân ca</span><span class="arr">→</span><span class="crumb">Lập &amp; duyệt · Đổi ca</span></div>
+            <ol>
+              <li>Mở lịch chờ duyệt, đối chiếu nhu cầu nhân lực của xưởng.</li>
+              <li><b>Duyệt</b> để lịch có hiệu lực, hoặc <b>Trả lại</b> kèm lý do để TT sửa.</li>
+              <li>Tab <b>Đổi ca</b>: duyệt đề nghị đổi ca sau khi lịch đã duyệt; hệ thống ghép lại công ngày đổi.</li>
+            </ol>
+            <div class="result"><b>Kết quả</b><span>Lịch Đã duyệt, có lịch sử phiên bản; TT nhận thông báo kết quả.</span></div>
+          </div>
+        </article>
+
+        <article class="step s-tt" id="b5" data-role="tt qd">
+          <div class="n">5</div>
+          <div class="body">
+            <div class="top"><h3>Đề nghị OT và duyệt OT</h3><label class="done-toggle"><input type="checkbox" id="done-b5">Đã xong</label></div>
+            <div class="path"><span class="role r-tt">TT</span><span class="role r-qd">QĐ</span><span class="acct">tt.bn → qd.bn</span><span class="crumb">Tăng ca (OT)</span><span class="arr">→</span><span class="crumb">Đề nghị OT</span></div>
+            <ol>
+              <li>TT lập đề nghị: tổ, ngày, khoảng giờ (giờ Việt Nam), danh sách nhân viên, lý do và mã chứng từ đồng ý của từng người. Lưu nháp rồi gửi trước giờ bắt đầu.</li>
+              <li>QĐ mở chi tiết, xem lũy kế OT ngày/tháng/năm, rồi duyệt, trả lại hoặc từ chối có lý do.</li>
+            </ol>
+            <div class="result"><b>Kết quả</b><span>Đề nghị Đã duyệt; giờ đăng ký sẵn sàng để đối chiếu với giờ thực tế.</span></div>
+            <div class="pit"><b>Hay gặp</b><span>Thiếu chứng từ đồng ý → bị chặn. Vượt trần → không duyệt được. Chạm 90% trần tháng → cảnh báo cho TT và QĐ.</span></div>
+          </div>
+        </article>
+
+        <article class="step s-tt" id="b6" data-role="tt">
+          <div class="n">6</div>
+          <div class="body">
+            <div class="top"><h3>Lập và duyệt đơn nghỉ</h3><label class="done-toggle"><input type="checkbox" id="done-b6">Đã xong</label></div>
+            <div class="path"><span class="role r-tt">TT</span><span class="acct">tt.bn</span><span class="crumb">Nghỉ &amp; quỹ phép</span><span class="arr">→</span><span class="crumb">Đơn nghỉ</span></div>
+            <ol>
+              <li>Lập đơn cho công nhân: nhân viên, loại nghỉ, từ ngày, đến ngày. Hệ thống kiểm tra loại nghỉ, lịch và số dư phép.</li>
+              <li>Duyệt hoặc từ chối (một cấp, do TT). Nghỉ đột xuất ghi nhận sau trong thời hạn cấu hình.</li>
+            </ol>
+            <div class="result"><b>Kết quả</b><span>Quỹ phép bị trừ (ngày lễ xen giữa không trừ); ký hiệu Ph/L/Ô/TS/Kl hiện trên bảng công.</span></div>
+            <div class="pit"><b>Hay gặp</b><span>Đơn phải duyệt trước khi tổ xác nhận công. Quản đốc không duyệt đơn nghỉ, chỉ xem Tỷ lệ vắng.</span></div>
+          </div>
+        </article>
+
+        <article class="step s-ad" id="b7" data-role="ad">
+          <div class="n">7</div>
+          <div class="body">
+            <div class="top"><h3>Nhập tệp chấm công</h3><label class="done-toggle"><input type="checkbox" id="done-b7">Đã xong</label></div>
+            <div class="path"><span class="role r-ad">AD</span><span class="acct">ad.demo</span><span class="crumb">Chấm công</span><span class="arr">→</span><span class="crumb">Nhập tệp</span></div>
+            <ol>
+              <li>Chọn cơ sở, kỳ tham chiếu, tải mẫu 5 cột hoặc dùng tệp CSV/TXT/XLSX (tối đa 10 MiB, 20.000 dòng).</li>
+              <li>Bấm <b>Nhập và xử lý</b>; xem <b>Lịch sử nhập</b> và <b>Lượt quẹt gốc</b>.</li>
+              <li>Bản demo: dùng trình giả lập ở cổng 4100 để sinh lượt quẹt qua đúng API nhập tệp.</li>
+            </ol>
+            <div class="code"><button class="copy" type="button">Sao chép</button><pre>BN00004,2026-10-18,21:58:00,MAY01,IN
+BN00004,2026-10-19,06:04:00,MAY01,OUT</pre></div>
+            <div class="result"><b>Kết quả</b><span>Với lịch 22:00–06:00 đã duyệt: 8 giờ đêm, 1 công, thuộc ngày công 18/10/2026.</span></div>
+            <div class="pit"><b>Hay gặp</b><span>Một dòng sai → từ chối cả lô, không lưu phần hợp lệ. Nhập trùng tệp bị chặn. Tệp không tự tạo lịch hay mở kỳ.</span></div>
+          </div>
+        </article>
+
+        <article class="step s-tt" id="b8" data-role="tt qd">
+          <div class="n">8</div>
+          <div class="body">
+            <div class="top"><h3>Xử lý ngoại lệ và giải trình</h3><label class="done-toggle"><input type="checkbox" id="done-b8">Đã xong</label></div>
+            <div class="path"><span class="role r-tt">TT</span><span class="role r-qd">QĐ</span><span class="acct">tt.bn → qd.bn</span><span class="crumb">Chấm công</span><span class="arr">→</span><span class="crumb">Ngoại lệ · Giải trình · OT thực tế</span></div>
+            <ol>
+              <li>TT xem tab <b>Ngoại lệ</b>: thiếu lượt, đi muộn/về sớm, OT thực tế lệch đăng ký.</li>
+              <li>Tab <b>Giải trình</b>: chọn loại điều chỉnh, giờ thực tế, lý do, bằng chứng; gửi QĐ.</li>
+              <li>QĐ duyệt, trả lại hoặc từ chối. Sự cố máy cả ngày: lập một giải trình cho nhiều người kèm biên bản.</li>
+            </ol>
+            <div class="result"><b>Kết quả</b><span>Công/OT ngày đó được tính lại từ khoảng giờ đã duyệt; lượt quẹt gốc giữ nguyên để truy vết.</span></div>
+            <div class="pit"><b>Hay gặp</b><span>Kỳ đã đóng hoặc khóa thì không lập được giải trình mới; xử lý ở kỳ sau.</span></div>
+          </div>
+        </article>
+
+        <p class="group-title">Giai đoạn 2 · Chốt công</p>
+
+        <article class="step s-tt" id="b9" data-role="ad tt">
+          <div class="n">9</div>
+          <div class="body">
+            <div class="top"><h3>Xác nhận đủ nguồn và xác nhận công tổ</h3><label class="done-toggle"><input type="checkbox" id="done-b9">Đã xong</label></div>
+            <div class="path"><span class="role r-ad">AD</span><span class="role r-tt">TT</span><span class="acct">ad.demo → tt.bn</span><span class="crumb">Chấm công</span><span class="arr">→</span><span class="crumb">Xác nhận tổ</span></div>
+            <ol>
+              <li>AD bấm <b>Xác nhận đủ nguồn</b>: chọn lô nguồn đã đối chiếu, chứng từ và khoảng bao phủ.</li>
+              <li>TT rà soát công, OT, nghỉ, giải trình của tổ; tích ô đã rà soát và xác nhận.</li>
+            </ol>
+            <div class="result"><b>Kết quả</b><span>Bảng công tổ ở trạng thái Tổ đã xác nhận, gắn mã băm nguồn.</span></div>
+            <div class="pit"><b>Hay gặp</b><span>"Admin chưa xác nhận đủ nguồn" → TT chưa xác nhận được. Nguồn đổi sau xác nhận → phải xác nhận lại.</span></div>
+          </div>
+        </article>
+
+        <article class="step s-qd" id="b10" data-role="qd">
+          <div class="n">10</div>
+          <div class="body">
+            <div class="top"><h3>Chốt công phân xưởng</h3><label class="done-toggle"><input type="checkbox" id="done-b10">Đã xong</label></div>
+            <div class="path"><span class="role r-qd">QĐ</span><span class="acct">qd.bn</span><span class="crumb">Chấm công</span><span class="arr">→</span><span class="crumb">Chốt phân xưởng</span></div>
+            <ol>
+              <li>Xem toàn bộ tổ và kết quả đối soát chéo XC-01…XC-10.</li>
+              <li>Xử lý mục BLOCKING (XC-06 công âm/vượt kỳ, XC-07 đã nghỉ việc vẫn có công, XC-09 ngày ERR chưa giải trình).</li>
+              <li>Tích ô đã rà soát cảnh báo, bấm <b>Chốt công phân xưởng</b>; hoặc <b>Trả lại xưởng để bổ sung</b>.</li>
+            </ol>
+            <div class="result"><b>Kết quả</b><span>Xưởng đã chốt, bản lưu bất biến. Khi mọi xưởng hợp lệ, kỳ tự sang Đã đóng.</span></div>
+            <div class="pit"><b>Hay gặp</b><span>Còn tổ chưa xác nhận hoặc chưa qua mốc thu nhận dữ liệu cuối kỳ → không chốt được.</span></div>
+          </div>
+        </article>
+
+        <article class="step s-kt" id="b11" data-role="kt">
+          <div class="n">11</div>
+          <div class="body">
+            <div class="top"><h3>Khóa kỳ công</h3><label class="done-toggle"><input type="checkbox" id="done-b11">Đã xong</label></div>
+            <div class="path"><span class="role r-kt">KT</span><span class="acct">kt.all</span><span class="crumb">Chấm công</span><span class="arr">→</span><span class="crumb">Khóa kỳ công</span></div>
+            <ol>
+              <li>Rà soát toàn kỳ: các xưởng, nguồn công/OT/nghỉ, thứ tự khóa (kỳ trước cùng cơ sở phải khóa trước).</li>
+              <li>Nếu cần sửa: trả kỳ về Mở có lý do, để TT/QĐ xác nhận, chốt lại.</li>
+              <li>Tích hai ô xác nhận, bấm <b>Khóa kỳ công</b>.</li>
+            </ol>
+            <div class="result"><b>Kết quả</b><span>Kỳ Đã khóa; lưu snapshot công/OT/nghỉ/giải trình kèm mã băm. Sau khóa chỉ đọc snapshot, không tính lại.</span></div>
+            <div class="pit"><b>Hay gặp</b><span>Khóa không đảo ngược được. Lượt quẹt đến sau khóa được giữ ở hồ sơ muộn và điều chỉnh qua kỳ đang mở.</span></div>
+          </div>
+        </article>
+
+        <p class="group-title">Giai đoạn 3 · Tính &amp; chi lương</p>
+
+        <article class="step s-kt" id="b12" data-role="kt">
+          <div class="n">12</div>
+          <div class="body">
+            <div class="top"><h3>Chuẩn bị cấu hình và đầu vào lương</h3><label class="done-toggle"><input type="checkbox" id="done-b12">Đã xong</label></div>
+            <div class="path"><span class="role r-kt">KT</span><span class="acct">kt.all</span><span class="crumb">Cấu phần lương</span><span class="arr">·</span><span class="crumb">Đơn giá &amp; công thức</span><span class="arr">·</span><span class="crumb">Kế hoạch trả lương</span><span class="arr">·</span><span class="crumb">Đầu vào lương</span></div>
+            <ol>
+              <li><b>Cấu phần lương</b>: khoản lương, phân loại BH/thuế/OT, phiên bản hiệu lực.</li>
+              <li><b>Đơn giá &amp; công thức</b>: giá tháng/ngày/giờ/sản phẩm, công thức Decimal; chạy thử có vết.</li>
+              <li><b>Kế hoạch trả lương</b>: mỗi nhân viên một nguồn lương chính, khoản bổ sung hoặc ghi rõ "không áp dụng".</li>
+              <li><b>Đầu vào lương</b>: <b>Tạo kỳ nhận</b>, nhập sản lượng/KPI bằng biểu mẫu hoặc CSV kèm chứng từ, kiểm tra rồi xác nhận.</li>
+            </ol>
+            <div class="result"><b>Kết quả</b><span>Phương án lương có hiệu lực, lô đầu vào ở trạng thái CONFIRMED.</span></div>
+            <div class="pit"><b>Hay gặp</b><span>Thiếu sản lượng, đơn giá, KPI bắt buộc không được thay bằng 0. Nguồn KPI trùng với P3 bị chặn.</span></div>
+          </div>
+        </article>
+
+        <article class="step s-kt" id="b13" data-role="kt">
+          <div class="n">13</div>
+          <div class="body">
+            <div class="top"><h3>Chạy tính lương, BH và thuế</h3><label class="done-toggle"><input type="checkbox" id="done-b13">Đã xong</label></div>
+            <div class="path"><span class="role r-kt">KT</span><span class="acct">kt.all</span><span class="crumb">Bảng lương</span><span class="arr">→</span><span class="crumb">Bảng lương</span></div>
+            <ol>
+              <li>Chọn kỳ lương và cơ sở, bấm <b>Chạy tính lương</b>. Lô chạy nền có tiến độ; lỗi cô lập theo từng nhân viên.</li>
+              <li>Thứ tự tính: lương theo phương án → OT → phụ cấp đêm → phụ cấp, thưởng → BH → miễn thuế → TNCN → khấu trừ → thực lĩnh.</li>
+              <li>Xem cổng chặn CP-01…CP-09; drill-down từ số tiền về công gốc và lượt quẹt.</li>
+            </ol>
+            <div class="result"><b>Kết quả</b><span>Bảng lương Nháp. Chạy lại với cùng đầu vào cho cùng kết quả.</span></div>
+            <div class="pit"><b>Hay gặp</b><span>Kỳ công nguồn chưa khóa → không chạy được. CP-01 dưới lương tối thiểu vùng, CP-04 khấu trừ quá 30%, CP-05 thực lĩnh âm, CP-07 thiếu lương đóng BH đều chặn duyệt.</span></div>
+          </div>
+        </article>
+
+        <article class="step s-kt" id="b14" data-role="kt">
+          <div class="n">14</div>
+          <div class="body">
+            <div class="top"><h3>Duyệt và khóa kỳ lương</h3><label class="done-toggle"><input type="checkbox" id="done-b14">Đã xong</label></div>
+            <div class="path"><span class="role r-kt">KT</span><span class="acct">kt.all</span><span class="crumb">Bảng lương</span><span class="arr">→</span><span class="crumb">Bảng lương</span></div>
+            <ol>
+              <li>Xác nhận CP-08 (chênh lệch lớn so với kỳ trước) nếu có, bấm <b>Duyệt bảng lương</b>.</li>
+              <li>Bấm <b>Khóa kỳ lương</b> và nhập lại mật khẩu để xác thực.</li>
+            </ol>
+            <div class="result"><b>Kết quả</b><span>Bảng lương Đã khóa; snapshot + SHA-256, dòng lương/BH/thuế bất biến; có PDF bằng chứng tuân thủ.</span></div>
+            <div class="pit"><b>Hay gặp</b><span>Còn mục BLOCKING hoặc nhân viên lỗi → không duyệt được. Kỳ trước cùng cơ sở chưa khóa → không khóa được.</span></div>
+          </div>
+        </article>
+
+        <article class="step s-kt" id="b15" data-role="kt">
+          <div class="n">15</div>
+          <div class="body">
+            <div class="top"><h3>Phiếu lương và chi lương</h3><label class="done-toggle"><input type="checkbox" id="done-b15">Đã xong</label></div>
+            <div class="path"><span class="role r-kt">KT</span><span class="acct">kt.all</span><span class="crumb">Bảng lương</span><span class="arr">→</span><span class="crumb">Phiếu lương · Chi lương · Mẫu file ngân hàng</span></div>
+            <ol>
+              <li><b>Phiếu lương</b>: xem từng người hoặc <b>Xuất phiếu lương toàn cơ sở</b>; tệp PDF có mật khẩu theo quy tắc cấu hình.</li>
+              <li><b>Chi lương</b>: chọn mẫu file ngân hàng, <b>Xuất file chi lương</b> (xác thực lại), sau đó ghi ngày chi thực tế.</li>
+            </ol>
+            <div class="result"><b>Kết quả</b><span>File chi đúng thực lĩnh, mỗi nhân viên một lô hiệu lực mỗi kỳ. Xuất file chưa có nghĩa là đã thanh toán.</span></div>
+            <div class="pit"><b>Hay gặp</b><span>Chi trễ quá 15 ngày → tiền đền bù chậm trả vào kỳ mở kế tiếp.</span></div>
+          </div>
+        </article>
+
+        <article class="step s-kt" id="b16" data-role="kt">
+          <div class="n">16</div>
+          <div class="body">
+            <div class="top"><h3>Bảo hiểm và thuế sau kỳ lương</h3><label class="done-toggle"><input type="checkbox" id="done-b16">Đã xong</label></div>
+            <div class="path"><span class="role r-kt">KT</span><span class="acct">kt.all</span><span class="crumb">Bảng lương</span><span class="arr">→</span><span class="crumb">Biến động BH · Đối chiếu C12 · Quyết toán TNCN</span></div>
+            <ol>
+              <li><b>Biến động BH</b>: lập danh sách báo tăng/giảm/điều chỉnh theo cơ sở và tháng, chốt rồi xuất Excel.</li>
+              <li><b>Đối chiếu C12</b>: nhập thông báo C12, xem chênh lệch với bảng lương đã khóa.</li>
+              <li><b>Quyết toán TNCN</b> (cuối năm): lập dự thảo, xem chênh lệch nộp thêm/hoàn, xuất tờ khai.</li>
+            </ol>
+            <div class="result"><b>Kết quả</b><span>Danh sách và dự thảo sẵn sàng để kê khai trên cổng BHXH/thuế (thao tác kê khai làm ngoài hệ thống).</span></div>
+          </div>
+        </article>
+
+        <article class="step s-sys" id="b17" data-role="tt qd kt ad">
+          <div class="n">17</div>
+          <div class="body">
+            <div class="top"><h3>Báo cáo và nhật ký kiểm toán</h3><label class="done-toggle"><input type="checkbox" id="done-b17">Đã xong</label></div>
+            <div class="path"><span class="role r-tt">TT</span><span class="role r-qd">QĐ</span><span class="role r-kt">KT</span><span class="role r-ad">AD</span><span class="crumb">Báo cáo</span><span class="arr">→</span><span class="crumb">Xem &amp; kết xuất · Lịch sử kết xuất</span><span class="arr">·</span><span class="crumb">Nhật ký kiểm toán</span></div>
+            <ol>
+              <li>Chọn báo cáo, điền tham số (kỳ, tháng, đơn vị), <b>Xem trước</b>, rồi <b>Xuất Excel</b> hoặc <b>Xuất PDF</b>; tải tệp ở Lịch sử kết xuất.</li>
+              <li>AD tra cứu nhật ký theo thời gian, người, hành động, kết quả; chạy kiểm tra toàn vẹn chuỗi băm.</li>
+            </ol>
+            <div class="result"><b>Kết quả</b><span>Báo cáo đúng phạm vi quyền, nhãn Nháp hoặc Chính thức; mỗi lần xuất được ghi nhật ký.</span></div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="luong-phu">
+      <div class="head">
+        <p class="eyebrow">07 · Luồng phụ</p>
+        <h2>Các nhánh phát sinh ngoài chu kỳ chính</h2>
+      </div>
+      <div class="side-flows">
+        <div class="side">
+          <h3>Hồi tố, truy lĩnh, truy thu</h3>
+          <ol>
+            <li>KT chọn quyết định có hiệu lực quá khứ và kỳ lương đang mở nhận chênh lệch.</li>
+            <li>Hệ thống tái hiện từng kỳ đã khóa bị ảnh hưởng, so với số đã chi.</li>
+            <li>KT xác nhận (xác thực lại) → bút toán vào kỳ đang mở. Kỳ gốc giữ nguyên.</li>
+          </ol>
+          <p><span class="crumb">Bảng lương → Ứng viên hồi tố · Hồi tố &amp; điều chỉnh</span></p>
+        </div>
+        <div class="side">
+          <h3>Chấm dứt hợp đồng</h3>
+          <ol>
+            <li>Theo dõi cảnh báo HĐ sắp hết hạn (30/60 ngày); cảnh báo không tự chấm dứt.</li>
+            <li>Lập quyết định nháp: xem trước trợ cấp thôi việc/mất việc, tiền phép chưa nghỉ, báo giảm BH.</li>
+            <li>Xác nhận → khoản vào kỳ lương mở gần nhất đúng một lần.</li>
+          </ol>
+          <p><span class="crumb">Hợp đồng &amp; chấm dứt</span></p>
+        </div>
+        <div class="side">
+          <h3>Phúc lợi</h3>
+          <ol>
+            <li>Chọn phúc lợi, kỳ, đối tượng → danh sách dự kiến theo điều kiện.</li>
+            <li>Thêm/bớt có lý do, hệ thống kiểm tra lại điều kiện.</li>
+            <li>Xác nhận cấp phát; khoản chịu thuế vào lương đúng phân loại.</li>
+          </ol>
+          <p><span class="crumb">Phúc lợi → Danh mục · Cấp phát · Chi phí phúc lợi</span></p>
+        </div>
+        <div class="side">
+          <h3>Ốm đau, thai sản, tỷ lệ vắng</h3>
+          <ol>
+            <li>KT nhập hồ sơ chế độ kèm chứng từ; hệ thống tính số ngày và mức hưởng dự tính.</li>
+            <li>QĐ xem tỷ lệ vắng theo tổ, ngày, loại nghỉ; cảnh báo khi vượt ngưỡng.</li>
+          </ol>
+          <p><span class="crumb">Nghỉ &amp; quỹ phép → Ốm đau &amp; thai sản · Tỷ lệ vắng</span></p>
+        </div>
+        <div class="side">
+          <h3>Người lao động phản ánh sai lệch</h3>
+          <ol>
+            <li>Sai công, OT, nghỉ → báo tổ trưởng; sai lương, BH, thuế → báo kế toán (ngoài hệ thống).</li>
+            <li>KT truy vết từ số tiền về công thức, tham số, công gốc.</li>
+            <li>Sai ở kỳ đã khóa → bút toán điều chỉnh ở kỳ đang mở.</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section id="nguyen-tac">
+      <div class="head">
+        <p class="eyebrow">08 · Nguyên tắc bất biến</p>
+        <h2>Những điều hệ thống không bao giờ làm</h2>
+      </div>
+      <div class="rules">
+        <div class="rule"><h3>Không sửa lượt quẹt gốc</h3><p>Điều chỉnh đã duyệt thay khoảng giờ hiệu lực, không tạo lượt quẹt giả. Log trùng hoặc bị loại vẫn truy vết được.</p></div>
+        <div class="rule"><h3>Không tự suy ra giờ ra</h3><p>Thiếu lượt là ngoại lệ chờ giải trình, không tự bù. Cờ muộn/sớm không tự trừ lương.</p></div>
+        <div class="rule"><h3>Không ghi vào kỳ đã đóng</h3><p>Chỉ kỳ Mở được ghi kết quả công. Log đến muộn được giữ kèm lý do, không sửa kỳ Đã đóng hoặc Đã khóa.</p></div>
+        <div class="rule"><h3>Không mở lại kỳ đã khóa</h3><p>Kỳ công và kỳ lương khóa một chiều. Mọi sửa sai đi qua kỳ đang mở bằng bút toán có nguồn.</p></div>
+        <div class="rule"><h3>Không lưu một phần tệp</h3><p>Tệp chấm công sai một dòng bị từ chối toàn lô.</p></div>
+        <div class="rule"><h3>Không ghi đè tham số</h3><p>Tham số pháp lý, đơn giá, công thức đều thêm phiên bản theo hiệu lực. Kỳ đã khóa giữ tham số cũ.</p></div>
+      </div>
+    </section>
+
+    <section id="su-co">
+      <div class="head">
+        <p class="eyebrow">09 · Xử lý sự cố</p>
+        <h2>Triệu chứng thường gặp và cách xử lý</h2>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Triệu chứng</th><th>Nguyên nhân thường gặp</th><th>Cách xử lý</th></tr></thead>
+          <tbody>
+            <tr><td>Không thấy một mục trên menu</td><td>Tài khoản thiếu quyền hoặc phạm vi đơn vị</td><td>AD kiểm tra vai trò, đơn vị, ngày hiệu lực trong Tài khoản</td></tr>
+            <tr><td>Nhập tệp bị từ chối</td><td>Một dòng sai định dạng hoặc mã nhân viên không khớp; tệp đã nhập trước đó</td><td>Sửa dòng lỗi theo danh sách trả về rồi nhập lại cả tệp</td></tr>
+            <tr><td>Lượt quẹt không thành công</td><td>Lịch ca chưa Đã duyệt; kỳ không ở trạng thái Mở</td><td>QĐ duyệt lịch; AD mở kỳ; AD xử lý lại log</td></tr>
+            <tr><td>TT không xác nhận được công tổ</td><td>Admin chưa xác nhận đủ nguồn</td><td>AD vào Chấm công → Xác nhận tổ → Xác nhận đủ nguồn</td></tr>
+            <tr><td>QĐ không chốt được xưởng</td><td>Còn tổ chưa xác nhận; còn XC-06, XC-07, XC-09</td><td>Mở danh sách vi phạm, giải trình hoặc trả tổ xử lý</td></tr>
+            <tr><td>Không chạy được tính lương</td><td>Kỳ công nguồn chưa khóa; thiếu phương án lương; đầu vào chưa CONFIRMED</td><td>Hoàn tất bước 11 và 12 rồi chạy lại</td></tr>
+            <tr><td>Không duyệt được bảng lương</td><td>Cổng chặn BLOCKING; CP-08 chưa xác nhận; nhân viên lỗi</td><td>Xử lý từng mục, chạy lại phần lỗi</td></tr>
+            <tr><td>Bảng lương đã duyệt lại về Nháp</td><td>Nguồn công hoặc đầu vào thay đổi sau khi duyệt</td><td>Rà soát thay đổi, chạy lại và duyệt lại</td></tr>
+            <tr><td>Tài khoản bị khóa tạm</td><td>Nhập sai mật khẩu 5 lần liên tiếp</td><td>Chờ 15 phút hoặc nhờ AD mở khóa</td></tr>
+            <tr><td>Giao diện không đổi sau khi sửa code</td><td>Chỉ restart container, image cũ vẫn chạy</td><td><code>docker compose up -d --build</code>, rồi Ctrl+Shift+R</td></tr>
+            <tr><td>Trình giả lập không đăng nhập được</td><td>Admin đã đổi mật khẩu</td><td>Đặt <code>SIM_PASSWORD</code> trong <code>.env</code> hoặc đăng nhập trên trang 4100</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="kiem-chung">
+      <div class="head">
+        <p class="eyebrow">10 · Kiểm chứng</p>
+        <h2>Lệnh kiểm tra trước khi bàn giao</h2>
+        <p class="lead">Các bộ <code>verify:*</code> chạy HTTP và PostgreSQL thật trên CSDL tạm, không đụng dữ liệu demo.</p>
+      </div>
+      <div class="code"><button class="copy" type="button">Sao chép</button><pre>npm run typecheck                  <span class="c"># kiểm tra kiểu backend + frontend</span>
+npm run build                      <span class="c"># build cả hai workspace</span>
+npm run verify:attendance          <span class="c"># parser, engine, luồng chấm công</span>
+npm run verify:overtime            <span class="c"># đăng ký, duyệt, đối chiếu OT</span>
+npm run verify:ai-assistant        <span class="c"># trợ lý AI + cẩm nang</span>
+npm run acceptance                 <span class="c"># runner UAT/TC theo ma trận nghiệm thu</span></pre></div>
+      <div class="callout warn"><strong>Phạm vi</strong><span>Đây là bản demo local với dữ liệu mô phỏng. Lịch lễ, chính sách và quỹ lương mẫu mang nhãn SIMULATION; trạng thái nghiệm thu chỉ đổi khi ghi bằng chứng chạy thật qua <code>npm run acceptance:record</code>.</span></div>
+    </section>
+
+    <footer>Nguồn: README.md, docs/05 Quy trình nghiệp vụ, docs/17 Vòng đời kỳ công, giao diện HRTP 0.1.0.</footer>
+  </main>
+</div>
+
+<script>
+(function () {
+  // Swimlane connectors: one curve from each node's bottom to the next node's top.
+  var lanes = document.getElementById("lanes");
+  var svg = document.getElementById("lane-svg");
+  function drawLanes() {
+    var nodes = lanes.querySelectorAll("[data-flow]");
+    var box = lanes.getBoundingClientRect();
+    svg.setAttribute("width", box.width);
+    svg.setAttribute("height", box.height);
+    var paths = [];
+    for (var i = 0; i < nodes.length - 1; i++) {
+      var a = nodes[i].getBoundingClientRect(), b = nodes[i + 1].getBoundingClientRect();
+      var x1 = a.left + a.width / 2 - box.left, y1 = a.bottom - box.top;
+      var x2 = b.left + b.width / 2 - box.left, y2 = b.top - box.top;
+      var mid = (y1 + y2) / 2;
+      paths.push('<path d="M' + x1 + ' ' + y1 + ' C ' + x1 + ' ' + mid + ', ' + x2 + ' ' + mid + ', ' + x2 + ' ' + (y2 - 4) + '"/>' +
+        '<path d="M' + (x2 - 4) + ' ' + (y2 - 8) + ' L ' + x2 + ' ' + (y2 - 2) + ' L ' + (x2 + 4) + ' ' + (y2 - 8) + '"/>');
+    }
+    svg.innerHTML = paths.join("");
+  }
+  drawLanes();
+  if (window.ResizeObserver) new ResizeObserver(drawLanes).observe(lanes);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawLanes);
+
+  // Copy buttons.
+  document.querySelectorAll(".copy").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var text = button.nextElementSibling.innerText;
+      var done = function (label) { button.textContent = label; setTimeout(function () { button.textContent = "Sao chép"; }, 1600); };
+      try { navigator.clipboard.writeText(text).then(function () { done("Đã chép"); }, function () { done("Không chép được"); }); }
+      catch (error) { done("Không chép được"); }
+    });
+  });
+
+  // Step progress, remembered in this browser only.
+  var KEY = "hrtp-e2e-done";
+  var saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (error) { saved = {}; }
+  var steps = Array.prototype.slice.call(document.querySelectorAll(".step"));
+  var progress = document.getElementById("progress");
+  function persist() { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (error) {} }
+  function refresh() {
+    var visible = steps.filter(function (step) { return !step.hidden; });
+    var done = visible.filter(function (step) { return step.classList.contains("done"); }).length;
+    progress.innerHTML = "Đã xong <b>" + done + "/" + visible.length + "</b> bước";
+  }
+  steps.forEach(function (step) {
+    var box = step.querySelector("input[type=checkbox]");
+    box.checked = Boolean(saved[step.id]);
+    step.classList.toggle("done", box.checked);
+    box.addEventListener("change", function () {
+      saved[step.id] = box.checked;
+      step.classList.toggle("done", box.checked);
+      persist(); refresh();
+    });
+  });
+  document.getElementById("reset").addEventListener("click", function () {
+    saved = {}; persist();
+    steps.forEach(function (step) { step.classList.remove("done"); step.querySelector("input").checked = false; });
+    refresh();
+  });
+
+  // Role filter.
+  var filters = document.querySelectorAll(".filter");
+  filters.forEach(function (button) {
+    button.addEventListener("click", function () {
+      var role = button.getAttribute("data-role");
+      filters.forEach(function (other) { other.setAttribute("aria-pressed", String(other === button)); });
+      steps.forEach(function (step) { step.hidden = role !== "all" && step.getAttribute("data-role").split(" ").indexOf(role) < 0; });
+      document.querySelectorAll(".group-title").forEach(function (title) {
+        var next = title.nextElementSibling, any = false;
+        while (next && !next.classList.contains("group-title")) { if (next.classList.contains("step") && !next.hidden) any = true; next = next.nextElementSibling; }
+        title.hidden = !any;
+      });
+      refresh();
+    });
+  });
+  refresh();
+
+  // Highlight the current section in the table of contents.
+  var links = document.querySelectorAll("#toc a");
+  if (window.IntersectionObserver) {
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        links.forEach(function (link) { link.classList.toggle("active", link.getAttribute("href") === "#" + entry.target.id); });
+      });
+    }, { rootMargin: "-20% 0px -70% 0px" });
+    document.querySelectorAll("main > section").forEach(function (section) { observer.observe(section); });
+  }
+})();
+</script>
+</body>
+</html>

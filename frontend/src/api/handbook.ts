@@ -1,7 +1,7 @@
 import { api } from "./client";
 
 export type HandbookKind = "guide" | "policy";
-export type HandbookCategory = "contracts" | "attendance" | "leave" | "payroll" | "administration";
+export type HandbookCategory = "general" | "contracts" | "attendance" | "leave" | "payroll" | "administration";
 export interface HandbookAction {
   actionKey: string;
   label: string;
@@ -19,7 +19,6 @@ export interface HandbookArticle {
   scope: string;
   effectiveFrom: string | null;
   effectiveTo: string | null;
-  sourceReference: string;
   overview: string;
   steps: string[];
   notes: string[];

@@ -70,9 +70,6 @@ services:
     build:
       context: .
       dockerfile: frontend/Dockerfile
-      args:
-        # Demo only: DEMO_PASSWORD in .env is shown in plain text on the login form. Leave unset in real deployments.
-        VITE_DEMO_PASSWORD: ${DEMO_PASSWORD:-}
     restart: unless-stopped
     depends_on:
       backend:

@@ -23,6 +23,9 @@ function canOpenRoute(user: HandbookUser, route: string): boolean {
     case "accounts": return has("accounts.manage");
     case "settings": return has("settings.manage");
     case "audit": return has("audit.read");
+    case "employees": return has("employee.read");
+    case "organization": return has("organization.read");
+    case "reports": return ["attendance.read", "employee.read", "payroll.read", "insurance.read", "tax.read"].some(has);
     default: return false;
   }
 }
@@ -74,7 +77,6 @@ export function buildHandbookCatalog(corpus: Corpus, user: HandbookUser, asOf: s
         scope: chunk.handbook?.scope ?? "Hướng dẫn thao tác theo vai trò và quyền truy cập",
         effectiveFrom: chunk.effectiveFrom,
         effectiveTo: chunk.effectiveTo,
-        sourceReference: chunk.section,
         overview: content.overview,
         steps: content.steps,
         notes: content.notes,

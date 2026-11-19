@@ -3,6 +3,209 @@
   "promptVersion": "AI02-PROMPT-1",
   "chunks": [
     {
+      "sourceId": "GEN-01",
+      "file": "chunks/GEN-01.md",
+      "title": "Bắt đầu sử dụng HRTP",
+      "section": "Hướng dẫn sử dụng chung",
+      "roles": [
+        "TT",
+        "QD",
+        "KT",
+        "AD"
+      ],
+      "requiredPermissions": [
+        "organization.read"
+      ],
+      "label": "SIMULATION",
+      "effectiveFrom": "2026-01-01",
+      "effectiveTo": null,
+      "actions": [],
+      "pageKeys": [],
+      "keywords": [
+        "bắt đầu sử dụng",
+        "người mới",
+        "đăng nhập",
+        "đăng xuất",
+        "menu",
+        "giao diện"
+      ],
+      "handbook": {
+        "kind": "guide",
+        "category": "general",
+        "scope": "Hướng dẫn sử dụng chung cho người dùng HRTP"
+      }
+    },
+    {
+      "sourceId": "GEN-02",
+      "file": "chunks/GEN-02.md",
+      "title": "Đổi mật khẩu và bảo vệ tài khoản",
+      "section": "Hướng dẫn sử dụng chung",
+      "roles": [
+        "TT",
+        "QD",
+        "KT",
+        "AD"
+      ],
+      "requiredPermissions": [
+        "organization.read"
+      ],
+      "label": "SIMULATION",
+      "effectiveFrom": "2026-01-01",
+      "effectiveTo": null,
+      "actions": [],
+      "pageKeys": [],
+      "keywords": [
+        "đổi mật khẩu",
+        "quên mật khẩu",
+        "mật khẩu hết hạn",
+        "bị khóa tài khoản",
+        "tài khoản bị khóa",
+        "mật khẩu tạm thời"
+      ],
+      "handbook": {
+        "kind": "guide",
+        "category": "general",
+        "scope": "Hướng dẫn sử dụng chung cho người dùng HRTP"
+      }
+    },
+    {
+      "sourceId": "GEN-03",
+      "file": "chunks/GEN-03.md",
+      "title": "Thông báo và việc cần xử lý",
+      "section": "Hướng dẫn sử dụng chung",
+      "roles": [
+        "TT",
+        "QD",
+        "KT",
+        "AD"
+      ],
+      "requiredPermissions": [
+        "organization.read"
+      ],
+      "label": "SIMULATION",
+      "effectiveFrom": "2026-01-01",
+      "effectiveTo": null,
+      "actions": [],
+      "pageKeys": [],
+      "keywords": [
+        "thông báo",
+        "chuông thông báo",
+        "đánh dấu đã đọc",
+        "chưa đọc"
+      ],
+      "handbook": {
+        "kind": "guide",
+        "category": "general",
+        "scope": "Hướng dẫn sử dụng chung cho người dùng HRTP"
+      }
+    },
+    {
+      "sourceId": "GEN-04",
+      "file": "chunks/GEN-04.md",
+      "title": "Tra cứu hồ sơ nhân viên",
+      "section": "Hướng dẫn sử dụng chung",
+      "roles": [
+        "TT",
+        "QD",
+        "KT"
+      ],
+      "requiredPermissions": [
+        "employee.read"
+      ],
+      "label": "SIMULATION",
+      "effectiveFrom": "2026-01-01",
+      "effectiveTo": null,
+      "actions": [
+        "GEN_EMPLOYEES"
+      ],
+      "pageKeys": [
+        "employees"
+      ],
+      "keywords": [
+        "hồ sơ nhân viên",
+        "tìm nhân viên",
+        "tra cứu nhân sự",
+        "thông tin nhân viên"
+      ],
+      "handbook": {
+        "kind": "guide",
+        "category": "general",
+        "scope": "Hướng dẫn sử dụng chung cho người dùng HRTP"
+      }
+    },
+    {
+      "sourceId": "GEN-05",
+      "file": "chunks/GEN-05.md",
+      "title": "Xem và kết xuất báo cáo",
+      "section": "Hướng dẫn sử dụng chung",
+      "roles": [
+        "TT",
+        "QD",
+        "KT",
+        "AD"
+      ],
+      "requiredPermissions": [
+        "attendance.read"
+      ],
+      "label": "SIMULATION",
+      "effectiveFrom": "2026-01-01",
+      "effectiveTo": null,
+      "actions": [
+        "GEN_REPORTS"
+      ],
+      "pageKeys": [
+        "reports"
+      ],
+      "keywords": [
+        "xem báo cáo",
+        "xuất báo cáo",
+        "kết xuất",
+        "xuất excel",
+        "xuất pdf",
+        "lịch sử kết xuất"
+      ],
+      "handbook": {
+        "kind": "guide",
+        "category": "general",
+        "scope": "Hướng dẫn sử dụng chung cho người dùng HRTP"
+      }
+    },
+    {
+      "sourceId": "GEN-06",
+      "file": "chunks/GEN-06.md",
+      "title": "Cơ cấu tổ chức và phạm vi quản lý",
+      "section": "Hướng dẫn sử dụng chung",
+      "roles": [
+        "TT",
+        "QD",
+        "KT",
+        "AD"
+      ],
+      "requiredPermissions": [
+        "organization.read"
+      ],
+      "label": "SIMULATION",
+      "effectiveFrom": "2026-01-01",
+      "effectiveTo": null,
+      "actions": [
+        "GEN_ORGANIZATION"
+      ],
+      "pageKeys": [
+        "organization"
+      ],
+      "keywords": [
+        "cơ cấu tổ chức",
+        "phạm vi quản lý",
+        "đơn vị phụ trách",
+        "thiếu nhân viên trong danh sách"
+      ],
+      "handbook": {
+        "kind": "guide",
+        "category": "general",
+        "scope": "Hướng dẫn sử dụng chung cho người dùng HRTP"
+      }
+    },
+    {
       "sourceId": "TT-01",
       "file": "chunks/TT-01.md",
       "title": "Giải trình thiếu lượt chấm công",
@@ -1020,6 +1223,38 @@
         "AD"
       ],
       "permission": "audit.read"
+    },
+    "GEN_EMPLOYEES": {
+      "route": "employees",
+      "label": "Nhân sự",
+      "roles": [
+        "TT",
+        "QD",
+        "KT"
+      ],
+      "permission": "employee.read"
+    },
+    "GEN_REPORTS": {
+      "route": "reports",
+      "label": "Báo cáo",
+      "roles": [
+        "TT",
+        "QD",
+        "KT",
+        "AD"
+      ],
+      "permission": "attendance.read"
+    },
+    "GEN_ORGANIZATION": {
+      "route": "organization",
+      "label": "Tổ chức",
+      "roles": [
+        "TT",
+        "QD",
+        "KT",
+        "AD"
+      ],
+      "permission": "organization.read"
     }
   },
   "suggestions": {

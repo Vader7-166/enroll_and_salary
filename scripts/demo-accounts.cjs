@@ -14,7 +14,7 @@ const password = process.env.DEMO_PASSWORD;
 const databaseUrl = process.env.DATABASE_URL || (process.env.POSTGRES_PASSWORD && `postgresql://hrtp_demo:${encodeURIComponent(process.env.POSTGRES_PASSWORD)}@127.0.0.1:${process.env.DB_PORT || 5434}/hrtp_demo`);
 
 function fail(message) { console.error('demo:accounts — ' + message); process.exit(1); }
-if (!password) fail('đặt DEMO_PASSWORD trong .env (ví dụ DEMO_PASSWORD=Hrtp@Demo2026).');
+if (!password) fail('đặt DEMO_PASSWORD trong .env (≥ 12 ký tự, có chữ hoa, chữ thường, chữ số và ký tự đặc biệt).');
 // Same rules as PasswordPolicyService defaults, so the password also works for the change-password screen.
 if (password.length < 12 || password.length > 128 || !/\p{Lu}/u.test(password) || !/\p{Ll}/u.test(password) || !/[0-9]/.test(password) || !/[^\p{L}\p{N}\s]/u.test(password))
   fail('DEMO_PASSWORD cần 12–128 ký tự, có chữ hoa, chữ thường, chữ số và ký tự đặc biệt.');

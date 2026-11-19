@@ -602,6 +602,9 @@ h2.ant-typography { margin: 0 0 4px; font-size: 18px; line-height: 1.5; }
 .audit-filters .ant-form-item { margin: 0; }
 .audit-filters .ant-select { width: 100%; }
 .settings-panel > .ant-tabs > .ant-tabs-nav { padding-top: 8px; }
+/* Tab strip reaches the panel edges so the tint lines up with the card border instead of floating inside the padding. */
+.workspace-body .settings-panel > .ant-tabs > .ant-tabs-nav { margin-inline: -20px; padding-inline: 20px; border-radius: calc(var(--surface-radius) - 1px) calc(var(--surface-radius) - 1px) 0 0; }
+@media (max-width: 767px) { .workspace-body .settings-panel > .ant-tabs > .ant-tabs-nav { margin-inline: -12px; padding-inline: 12px; } }
 .panel :is(.workspace-filters, .filter-panel, .leave-filters, .salary-component-filters, .configuration-filter-panel) { border: 0; border-radius: 0; background: var(--module-tint, var(--canvas)); }
 .panel .workspace-table, .workspace-table .workspace-table { border: 0; border-radius: 0; }
 .table-panel:focus-visible, .workspace-table:focus-visible { outline-offset: -3px; }
@@ -756,6 +759,7 @@ button.ant-btn:not(:disabled):focus-visible, input.ant-input:focus-visible, .ant
 .handbook-article-button[aria-current="page"] { border-color: var(--primary); background: var(--surface); color: var(--primary-hover); font-weight: 600; }
 .handbook-mobile-pickers { display: none; }
 .handbook-reader { min-width: 0; overflow: hidden; --handbook-tone: var(--tone-lavender); --handbook-ink: var(--module-admin); }
+.handbook-reader[data-category="general"] { --handbook-tone: var(--tone-mint); --handbook-ink: var(--primary-hover); }
 .handbook-reader[data-category="contracts"] { --handbook-tone: var(--tone-mint); --handbook-ink: var(--module-personnel); }
 .handbook-reader[data-category="attendance"] { --handbook-tone: var(--tone-sky); --handbook-ink: var(--module-attendance); }
 .handbook-reader[data-category="leave"] { --handbook-tone: var(--tone-rose); --handbook-ink: var(--module-leave); }
@@ -771,11 +775,6 @@ button.ant-btn:not(:disabled):focus-visible, input.ant-input:focus-visible, .ant
 .handbook-steps li + li, .handbook-notes li + li { margin-top: 12px; }
 .handbook-steps li::marker { color: var(--handbook-ink); font-weight: 600; }
 .handbook-notes { padding: 16px; border-left: 3px solid var(--handbook-ink); background: var(--handbook-tone); }
-.handbook-source { padding-top: 16px; border-top: 1px solid var(--divider); }
-.handbook-source dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; }
-.handbook-source dt { margin-bottom: 4px; color: var(--secondary); font-size: 12px; }
-.handbook-source dd { margin: 0; }
-.handbook-source-wide { grid-column: 1 / -1; }
 .handbook-empty { padding: 32px 16px; }
 @media (max-width: 1023px) {
   .handbook-layout { grid-template-columns: 220px minmax(0, 1fr); }
@@ -787,7 +786,6 @@ button.ant-btn:not(:disabled):focus-visible, input.ant-input:focus-visible, .ant
   .handbook-categories, .handbook-article-list { display: none; }
   .handbook-mobile-pickers { display: grid; gap: 8px; }
   .handbook-reader-header, .handbook-reader-body { padding: 16px; }
-  .handbook-source dl { grid-template-columns: minmax(0, 1fr); }
   .handbook-actions { display: grid; }
   .handbook-actions .ant-btn { width: 100%; height: auto; min-height: 44px; white-space: normal; }
 }

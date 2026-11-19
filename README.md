@@ -257,7 +257,7 @@ Dữ liệu demo **không chép qua lại giữa các máy**: mỗi máy tự si
 
 ```bash
 cp .env.example .env            # điền POSTGRES_PASSWORD, HR_DATA_KEY, ADMIN_USERNAME/ADMIN_PASSWORD
-# và DEMO_PASSWORD=Hrtp@Demo2026 (mật khẩu chung cho mọi tài khoản, chỉ dùng cho demo)
+# và DEMO_PASSWORD=<mật khẩu mặc định> (dùng chung cho mọi tài khoản demo, chỉ lưu trong .env)
 npm ci
 docker compose up -d --build --wait
 npm run demo:setup              # seed → tài khoản demo + mật khẩu chung → cấu hình lương mẫu → chấm công lịch sử
@@ -266,8 +266,8 @@ npm run demo:setup              # seed → tài khoản demo + mật khẩu chun
 ```
 
 `npm run demo:accounts` tạo `tt.bn`, `qd.bn`, `kt.bn`, `kt.all`, `ad.demo` (quyền hiệu lực từ ngày đơn vị bắt đầu) và đặt
-`DEMO_PASSWORD` cho **mọi** tài khoản; mật khẩu vẫn được băm trong CSDL. Khi frontend build với `DEMO_PASSWORD`, form
-đăng nhập hiện và điền sẵn mật khẩu dạng chữ thường. Để trống `DEMO_PASSWORD` cho mọi môi trường thật.
+`DEMO_PASSWORD` cho **mọi** tài khoản; mật khẩu vẫn được băm trong CSDL. Mật khẩu mặc định chỉ nằm trong `.env`: không
+đưa vào frontend, form đăng nhập luôn che mật khẩu. Để trống `DEMO_PASSWORD` cho mọi môi trường thật.
 
 Muốn trao **đúng bản đang có** (kể cả dữ liệu tự nhập tay) thì sao lưu và khôi phục cả CSDL, kèm **đúng `HR_DATA_KEY`**
 (hợp đồng/lương được mã hóa bằng khóa này):

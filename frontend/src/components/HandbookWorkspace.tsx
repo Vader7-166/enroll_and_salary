@@ -4,7 +4,7 @@ import {
   Alert, Button, Empty, Input, Select, Space, Spin, Tabs, Tag, Typography,
 } from "antd";
 import {
-  ArrowRightOutlined, CalendarOutlined, CarryOutOutlined, FileProtectOutlined,
+  ArrowRightOutlined, CalendarOutlined, CarryOutOutlined, CompassOutlined, FileProtectOutlined,
   ReconciliationOutlined, SearchOutlined, SettingOutlined,
 } from "@ant-design/icons";
 import type { AuthUser } from "../api/hrtp";
@@ -17,6 +17,7 @@ const ROLE_NAMES: Record<string, string> = {
   TT: "Tổ trưởng", QD: "Quản đốc", KT: "Kế toán", AD: "Quản trị",
 };
 const CATEGORIES = [
+  { key: "general", label: "Bắt đầu & sử dụng chung", icon: <CompassOutlined aria-hidden="true" /> },
   { key: "contracts", label: "Hợp đồng", icon: <FileProtectOutlined aria-hidden="true" /> },
   { key: "attendance", label: "Chấm công & tăng ca", icon: <CalendarOutlined aria-hidden="true" /> },
   { key: "leave", label: "Nghỉ phép", icon: <CarryOutOutlined aria-hidden="true" /> },
@@ -62,15 +63,6 @@ function ArticleReader({ article, role, allowedRoutes, onNavigate }: {
         {actions.map(action => <Button key={action.actionKey} type="primary" icon={<ArrowRightOutlined aria-hidden="true" />}
           onClick={() => onNavigate(action.route)}>Mở {action.label.split(" → ")[0]}</Button>)}
       </Space>}
-      <section className="handbook-source" aria-label="Thông tin tài liệu và nguồn">
-        <dl>
-          <div><dt>Phiên bản nội dung</dt><dd>{article.version}</dd></div>
-          <div><dt>Hiệu lực nguồn</dt><dd>{article.effectiveFrom ? `Từ ${article.effectiveFrom.split("-").reverse().join("/")}` : "Chưa xác nhận ngày hiệu lực"}
-            {article.effectiveTo ? ` đến ${article.effectiveTo.split("-").reverse().join("/")}` : article.effectiveFrom ? " · Chưa ghi ngày kết thúc" : ""}</dd></div>
-          <div className="handbook-source-wide"><dt>Phạm vi tài liệu</dt><dd>{article.scope}</dd></div>
-          <div className="handbook-source-wide"><dt>Nguồn tham chiếu</dt><dd>{article.sourceReference}</dd></div>
-        </dl>
-      </section>
     </div>
   </article>;
 }
