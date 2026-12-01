@@ -148,6 +148,21 @@ test('Social insurance on isolated PostgreSQL and real HTTP', { timeout: 300000 
       assert.equal(result.contribution, null);
       assert.ok(result.missing.includes('HOURLY_AGREED_SALARY'));
     });
+
+    await t.test('A BR-49 threshold out of force is reported as missing input, never replaced by a built-in 14 days', async () => {
+      const subject = await person('NOTHRESHOLD');
+      await db.legalParameter.updateMany({ where: { paramCode: 'UNPAID_LEAVE_INSURANCE_EXEMPT_DAYS' }, data: { effectiveTo: date('2026-01-31') } });
+      try {
+        const result = await preview(subject);
+        assert.equal(result.parameters.threshold, null);
+        assert.ok(result.missing.includes('UNPAID_LEAVE_INSURANCE_EXEMPT_DAYS'));
+        assert.notEqual(result.eligibility.reasonCode, 'UNPAID_LEAVE_14_DAYS', 'không miễn đóng theo một ngưỡng không ai khai báo');
+        assert.equal(result.cp07.code, 'CP-07');
+        assert.equal(result.contribution, null);
+      } finally {
+        await db.legalParameter.updateMany({ where: { paramCode: 'UNPAID_LEAVE_INSURANCE_EXEMPT_DAYS' }, data: { effectiveTo: null } });
+      }
+    });
   } finally {
     server?.kill();
     await db?.$disconnect();

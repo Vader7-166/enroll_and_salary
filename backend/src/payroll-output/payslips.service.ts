@@ -162,7 +162,11 @@ export class PayslipsService {
         await this.audit.record({ actorId, entityType: "payslip_export", entityId: exportId, action: "EXPORT_PAYSLIPS_BULK", result: "SUCCESS", newValue: { sheetId: sheet.id, issued: employees.length - failures.length, failed: failures.length, archiveHash: sha(archive), snapshotHash, encryption: "AES-256" } }, db);
       });
     } catch (error) {
-      await this.prisma.payslipExport.update({ where: { id: exportId }, data: { status: "FAILED", failure: (error instanceof Error ? error.message : String(error)).slice(0, 2000), finishedAt: new Date() } });
+      const failure = (error instanceof Error ? error.message : String(error)).slice(0, 2000);
+      await this.prisma.$transaction(async db => {
+        await db.payslipExport.update({ where: { id: exportId }, data: { status: "FAILED", failure, finishedAt: new Date() } });
+        await this.audit.record({ actorId, entityType: "payslip_export", entityId: exportId, action: "EXPORT_PAYSLIPS_BULK", result: "FAILED", newValue: { failure } }, db);
+      });
       throw error;
     }
   }

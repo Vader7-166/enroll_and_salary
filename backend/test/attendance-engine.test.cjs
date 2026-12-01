@@ -49,6 +49,7 @@ test('counts paid and unpaid 22:00–06:00 shifts entirely as night work', () =>
   const unpaid = result([{ ...night, paidBreak: false }], punches).days[0];
 
   assert.equal(paid.status, 'OK');
+  assert.equal(paid.workDate, '2026-10-02');
   assert.equal(paid.workedMinutes, 480);
   assert.equal(paid.dayMinutes, 0);
   assert.equal(paid.nightMinutes, 480);
@@ -92,6 +93,25 @@ test('reports missing and absent shifts without inferring a check-out', () => {
   assert.equal(absent.status, 'ERR');
   assert.equal(absent.absent, true);
   assert.deepEqual(absent.flags, ['ABSENT']);
+});
+
+test('reports a missing check-in on a 22:00-06:00 shift and keeps the day on the start date', () => {
+  const night = schedule({
+    startAt: '2026-10-02T15:00:00.000Z',
+    endAt: '2026-10-02T23:00:00.000Z',
+    paidBreak: true,
+    workDate: '2026-10-02',
+  });
+  const day = result([night], [punch('out', '2026-10-02T23:00:00.000Z', 'OUT')]).days[0];
+
+  assert.equal(day.status, 'ERR');
+  assert.deepEqual(day.flags, ['MISSING_IN']);
+  assert.equal(day.workDate, '2026-10-02');
+  assert.equal(day.workedMinutes, 0);
+  assert.equal(day.nightMinutes, 0);
+  assert.equal(day.checkInId, null);
+  assert.equal(day.checkInAt, null);
+  assert.equal(day.checkOutId, 'out');
 });
 
 test('accepts punches on inclusive window cutoffs and respects explicit directions', () => {

@@ -183,6 +183,7 @@ test('Payslips, payment files, actual payment date and late-payment compensation
       const missing = await request('/payroll/sheets/' + sheet1.sheet.id + '/payslips/' + people.B.id + '/pdf', kt);
       assert.equal(missing.status, 409); assert.equal(missing.body.code, 'PAYSLIP_PASSWORD_DATA_MISSING');
       assert.equal((await db.payslip.findFirstOrThrow({ where: { employeeId: people.B.id } })).status, 'FAILED');
+      assert.ok(await db.auditLog.findFirst({ where: { action: 'EXPORT_PAYSLIP', result: 'FAILED' } }), 'lần xuất hỏng cũng phải ghi nhật ký');
     });
 
     await t.test('Print view carries mandatory sections and work units per segment', async () => {
@@ -217,6 +218,9 @@ test('Payslips, payment files, actual payment date and late-payment compensation
       const again = await request('/payroll/payslip-exports/' + job.id + '/download', kt);
       assert.equal(again.status, 409); assert.equal(again.body.code, 'PAYSLIP_EXPORT_NOT_AVAILABLE');
       assert.equal(existsSync(job.archivePath), false);
+      const exportAudit = await db.auditLog.findMany({ where: { entityType: 'payslip_export', entityId: job.id } });
+      assert.deepEqual(exportAudit.map(row => row.action).sort(), ['DOWNLOAD', 'EXPORT_PAYSLIPS_BULK', 'START'], 'mỗi bước xuất hàng loạt đều có nhật ký');
+      assert.ok(exportAudit.every(row => row.result === 'SUCCESS'));
       assert.equal(await db.payslip.count({ where: { exportId: job.id, status: 'ISSUED' } }), 2);
       assert.deepEqual({ lines: await db.payrollLine.count(), revision: (await db.payrollSheet.findUniqueOrThrow({ where: { id: sheet1.sheet.id } })).revision }, before);
       assert.equal((await db.payrollSnapshot.findUniqueOrThrow({ where: { sheetId: sheet1.sheet.id } })).contentHash, snapshot1.contentHash);

@@ -68,7 +68,7 @@ test('Real evidence records PASS, FAIL, BLOCKED and leaves unproven FRs NOT_EXEC
     assert.equal(ledger.acceptedBy, 'Kế toán nghiệm thu');
     assert.equal(ledger.run.build.sha, head);
     assert.deepEqual(ledger.decisions.find(item => item.fr === 'FR-7.5.1').failures, ['payroll-lock.test.cjs :: lock']);
-    const scope = spawnSync('python3', ['-c', `import json,sys; d=json.load(open(sys.argv[1])); assert d['implementation_status']=='IMPLEMENTED'`, f.manifest]);
+    const scope = spawnSync('python3', ['-c', `import json,sys; d=json.load(open(sys.argv[1], encoding='utf-8')); assert d['implementation_status']=='IMPLEMENTED'`, f.manifest]);
     assert.equal(scope.status, 0);
   } finally { f.cleanup(); }
 });
