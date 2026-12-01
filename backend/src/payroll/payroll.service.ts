@@ -456,7 +456,7 @@ export class PayrollService {
     }
   }
 
-  /** Drill-down reads the stored trace; for OT/night lines it links the locked attendance days and raw punches (no recalculation). */
+  /** Drill-down reads the stored trace and links the locked attendance days and raw punches behind it (no recalculation). */
   async trace(user: AuthUser, lineId: string, ip?: string) {
     this.assertRole(user, "payroll.read");
     const line = await this.prisma.payrollLine.findUnique({ where: { id: lineId }, include: { inputs: true, payrollEmployee: { include: { sheet: { include: { payrollPeriod: true } }, employee: { select: { id: true, code: true, fullName: true } } } } } });
@@ -468,19 +468,32 @@ export class PayrollService {
     }
     await this.assertEmployeeVisible(user, line.payrollEmployee.employeeId, ip);
     const trace = this.decrypt<Record<string, unknown> & { buckets?: Array<{ workDate: string }>; segments?: Array<{ from: string; to: string }> }>(line.traceCipher);
+    const period = line.payrollEmployee.sheet.payrollPeriod;
+    const employeeId = line.payrollEmployee.employeeId;
+    const bucketDates = [...new Set((trace.buckets ?? []).map(bucket => bucket.workDate))];
+    // MAIN lines trace to salary segments instead of OT buckets; the engine only pays days inside the payroll period, so clamp to it.
+    const ranges = (trace.segments ?? []).map(segment => ({ from: segment.from < key(period.dateFrom) ? key(period.dateFrom) : segment.from, to: segment.to > key(period.dateTo) ? key(period.dateTo) : segment.to })).filter(range => range.from <= range.to);
     let attendance: unknown[] = [];
-    const workDates = [...new Set((trace.buckets ?? []).map(bucket => bucket.workDate))];
-    if (workDates.length) {
-      const rows = await this.prisma.dailyAttendance.findMany({ where: { employeeId: line.payrollEmployee.employeeId, workDate: { in: workDates.map(date) } }, include: { checkIn: true, checkOut: true }, orderBy: { workDate: "asc" } });
-      const actuals = await this.prisma.overtimeActual.findMany({ where: { employeeId: line.payrollEmployee.employeeId, workDate: { in: workDates.map(date) } } });
-      const punchIds = actuals.flatMap(actual => ((actual.evidence as { punchIds?: string[] }).punchIds ?? []));
-      const punches = await this.prisma.rawPunch.findMany({ where: { id: { in: punchIds } }, orderBy: { punchedAt: "asc" } });
-      attendance = workDates.map(workDate => ({
-        workDate,
-        days: rows.filter(row => key(row.workDate) === workDate).map(row => ({ id: row.id, status: row.status, checkInAt: (row.effectiveCheckInAt ?? row.checkIn?.punchedAt)?.toISOString() ?? null, checkOutAt: (row.effectiveCheckOutAt ?? row.checkOut?.punchedAt)?.toISOString() ?? null, workedMinutes: Number(row.workedMinutes) })),
-        overtime: actuals.filter(actual => key(actual.workDate) === workDate).map(actual => ({ id: actual.id, actualMinutes: Number(actual.actualMinutes), eligibleMinutes: Number(actual.eligibleMinutes), flags: actual.flags })),
-        punches: punches.filter(punch => actuals.some(actual => key(actual.workDate) === workDate && ((actual.evidence as { punchIds?: string[] }).punchIds ?? []).includes(punch.id))).map(punch => ({ id: punch.id, punchedAt: punch.punchedAt.toISOString(), direction: punch.direction, deviceCode: punch.deviceCode })),
-      }));
+    if (bucketDates.length || ranges.length) {
+      const rows = await this.prisma.dailyAttendance.findMany({ where: { employeeId, OR: [{ workDate: { in: bucketDates.map(date) } }, ...ranges.map(range => ({ workDate: { gte: date(range.from), lte: date(range.to) } }))] }, include: { checkIn: true, checkOut: true }, orderBy: { workDate: "asc" } });
+      const workDates = [...new Set([...bucketDates, ...rows.map(row => key(row.workDate))])].sort();
+      const actuals = await this.prisma.overtimeActual.findMany({ where: { employeeId, workDate: { in: workDates.map(date) } } });
+      const punchIdsOf = (actual: { evidence: Prisma.JsonValue }) => (actual.evidence as { punchIds?: string[] }).punchIds ?? [];
+      const punches = await this.prisma.rawPunch.findMany({ where: { id: { in: actuals.flatMap(punchIdsOf) } }, orderBy: { punchedAt: "asc" } });
+      const punchView = (punch: { id: string; punchedAt: Date; direction: string; deviceCode: string }) => ({ id: punch.id, punchedAt: punch.punchedAt.toISOString(), direction: punch.direction, deviceCode: punch.deviceCode });
+      attendance = workDates.map(workDate => {
+        const days = rows.filter(row => key(row.workDate) === workDate);
+        const dayActuals = actuals.filter(actual => key(actual.workDate) === workDate);
+        const shiftPunches = days.flatMap(row => [row.checkIn, row.checkOut]).filter((punch): punch is NonNullable<typeof punch> => punch !== null);
+        const dayPunches = new Map<string, ReturnType<typeof punchView>>();
+        for (const punch of [...shiftPunches, ...punches.filter(punch => dayActuals.some(actual => punchIdsOf(actual).includes(punch.id)))]) dayPunches.set(punch.id, punchView(punch));
+        return {
+          workDate,
+          days: days.map(row => ({ id: row.id, status: row.status, checkInAt: (row.effectiveCheckInAt ?? row.checkIn?.punchedAt)?.toISOString() ?? null, checkOutAt: (row.effectiveCheckOutAt ?? row.checkOut?.punchedAt)?.toISOString() ?? null, workedMinutes: Number(row.workedMinutes), checkIn: row.checkIn ? punchView(row.checkIn) : null, checkOut: row.checkOut ? punchView(row.checkOut) : null })),
+          overtime: dayActuals.map(actual => ({ id: actual.id, actualMinutes: Number(actual.actualMinutes), eligibleMinutes: Number(actual.eligibleMinutes), flags: actual.flags })),
+          punches: [...dayPunches.values()].sort((left, right) => left.punchedAt.localeCompare(right.punchedAt)),
+        };
+      });
     }
     await this.audit.record({ actorId: user.id, entityType: "payroll_line", entityId: lineId, action: "VIEW_TRACE", result: "ALLOWED", ipAddress: ip });
     return { line: { id: line.id, lineType: line.lineType, label: line.label, componentCode: line.componentCode, paramCode: line.paramCode, sourceReference: line.sourceReference, amount: plainText(this.key, line.amountCipher, "bảng lương") }, employee: line.payrollEmployee.employee, trace, sources: line.inputs.map(input => ({ sourceType: input.sourceType, sourceId: input.sourceId, versionId: input.versionId, sourceHash: input.sourceHash })), attendance };
