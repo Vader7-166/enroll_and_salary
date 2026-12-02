@@ -98,8 +98,11 @@ export class SocialInsuranceService {
     let unpaidLeaveDays = new Decimal(0);
     for (const leave of leaves) for (const line of ((leave.snapshot as { lines?: Array<{ workDate: string; isPaid: boolean; holiday?: boolean; days?: string }> }).lines ?? []))
       if (!line.isPaid && !line.holiday && line.workDate >= key(from) && line.workDate <= key(to)) unpaidLeaveDays = unpaidLeaveDays.plus(line.days ?? "1");
-    const eligibility = insuranceEligibility({ month, contracts: contracts.map(contract => ({ type: contract.type as ContractKind, insuranceEligible: contract.insuranceEligible })), statuses: statuses.map(status => status.statusType), unpaidLeaveDays: unpaidLeaveDays.toNumber(), unpaidLeaveThreshold: Number(threshold?.value ?? 14) });
+    const eligibility = insuranceEligibility({ month, contracts: contracts.map(contract => ({ type: contract.type as ContractKind, insuranceEligible: contract.insuranceEligible })), statuses: statuses.map(status => status.statusType), unpaidLeaveDays: unpaidLeaveDays.toNumber(), unpaidLeaveThreshold: Number(threshold?.value ?? Number.MAX_SAFE_INTEGER) });
     const missing: string[] = [];
+    // BR-49 is a legal threshold. Without the parameter the month is reported as missing input and CP-07 blocks it:
+    // no built-in default decides who stops contributing, and no exemption is granted on a threshold nobody declared.
+    if (!threshold) missing.push("UNPAID_LEAVE_INSURANCE_EXEMPT_DAYS");
     if (!unit?.wageRegionCode) missing.push("WORK_LOCATION");
     const regionalMinimum = unit?.wageRegionCode ? await this.parameter(db, "MIN_WAGE_MONTH_" + unit.wageRegionCode, unit.siteId, unit.wageRegionCode, to) : null;
     if (!regionalMinimum) missing.push("MIN_WAGE_MONTH");

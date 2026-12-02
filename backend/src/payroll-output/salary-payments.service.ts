@@ -198,7 +198,8 @@ export class SalaryPaymentsService {
       const compensations: Array<{ employee: { code: string; fullName: string }; periodCode: string; lateDays: number; amount: string }> = [];
       const taxChanged: string[] = [], taxFiled: string[] = [], warnings: Array<{ employeeCode: string; periodCode: string; lateDays: number }> = [];
       for (const item of batch.items) {
-        const due = item.payrollPeriod.expectedPaymentDate!;
+        const due = item.payrollPeriod.expectedPaymentDate;
+        if (!due) fail("conflict", "PAYMENT_DUE_DATE_MISSING", `Kỳ lương ${item.payrollPeriod.code} chưa có hạn chi dự kiến; bổ sung trước khi ghi ngày chi thực tế.`);
         const lateDays = Math.round((paid.getTime() - due.getTime()) / DAY);
         maxLate = Math.max(maxLate, lateDays);
         const withholding = await db.taxWithholding.findFirst({ where: { paymentKey: `payroll:${item.payrollPeriodId}:${item.employeeId}`, originalWithholdingId: null } });

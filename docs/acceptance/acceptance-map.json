@@ -582,6 +582,14 @@
    "group": "R1-AC-04",
    "tests": [
     {
+     "file": "attendance.test.cjs",
+     "name": "Real import pairs overnight"
+    },
+    {
+     "file": "attendance-engine.test.cjs",
+     "name": "reports a missing check-in on a 22:00-06:00 shift"
+    },
+    {
      "file": "attendance-engine.test.cjs",
      "name": "reports missing and absent shifts"
     }

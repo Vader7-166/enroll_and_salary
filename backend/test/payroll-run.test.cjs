@@ -186,6 +186,9 @@ test('Payroll run on isolated PostgreSQL and real HTTP', { timeout: 300000 }, as
       const mainTrace = await ok('/payroll/lines/' + mainRow.id + '/trace', kt);
       assert.equal(mainTrace.trace.segments[0].quantity, '3');
       assert.ok(mainTrace.sources.some(source => source.sourceType === 'ATTENDANCE_LOCK'));
+      assert.ok(mainTrace.attendance.length >= 1, 'dòng lương chính phải truy được về ngày công');
+      assert.ok(mainTrace.attendance.every(day => day.days.length >= 1));
+      assert.ok(mainTrace.attendance.some(day => day.punches.length >= 1), 'dòng lương chính phải truy được về lượt quẹt gốc');
     });
 
     await t.test('NFR-11: line drill-down p95 stays within 3 s', async () => {
