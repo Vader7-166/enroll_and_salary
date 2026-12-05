@@ -1,6 +1,7 @@
 import { Descriptions, Table, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { TechnicalDetails } from "./TechnicalDetails";
+import { formatMinutes } from "../format";
 
 const { Text } = Typography;
 
@@ -38,7 +39,7 @@ export function AttendanceRulesView({ rules }: { rules: unknown }) {
   });
   const columns: ColumnsType<RuleRow> = [
     { title: "Quy tắc", dataIndex: "label" },
-    { title: "Thời lượng", dataIndex: "minutes", align: "right", width: 150, render: value => `${value.toLocaleString("vi-VN")} phút` },
+    { title: "Thời lượng", dataIndex: "minutes", align: "right", width: 150, render: value => `${formatMinutes(value)} phút` },
   ];
 
   return <section aria-label="Quy tắc đối soát chấm công">

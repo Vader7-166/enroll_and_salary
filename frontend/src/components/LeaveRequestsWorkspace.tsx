@@ -6,6 +6,7 @@ import { leaveApi } from "../api/leave";
 import { leaveRequestsApi } from "../api/leave-requests";
 import type { LeaveRequestAction, LeaveRequestInput, LeaveRequestStatus, LeaveRequestView } from "../api/leave-requests";
 import { errorMessage } from "../api/client";
+import { formatMinutes } from "../format";
 const { Title, Paragraph, Text } = Typography;
 const needed = [{ required:true,message:"Trường này là bắt buộc." }];
 const unitLabels = { DAY:"Ngày", HALF:"Nửa ngày", HOUR:"Theo giờ" };
@@ -57,7 +58,7 @@ function RequestDecision({item,action,onClose,onSaved}:{item:LeaveRequestView;ac
  const [form]=Form.useForm<{reason?:string}>();
  const mutation=useMutation({mutationFn:({reason}:{reason?:string})=>leaveRequestsApi.transition(item.id,action,item.revision,reason?.trim()||undefined),onSuccess:async()=>{await onSaved();onClose();}});
  return <Modal open title={actionLabels[action]} footer={null} onCancel={()=>{if(!mutation.isPending)onClose();}} closable={!mutation.isPending} maskClosable={!mutation.isPending} destroyOnHidden className="leave-request-decision">
-  <Paragraph><Text strong>{item.preview.employee.code+" · "+item.preview.employee.fullName}</Text><br />{item.dateFrom+" → "+item.dateTo} · {item.preview.totalDays} ngày / {item.preview.totalMinutes} phút<br />{statusLabels[item.status]} · Phiên bản {item.revision}</Paragraph>
+  <Paragraph><Text strong>{item.preview.employee.code+" · "+item.preview.employee.fullName}</Text><br />{item.dateFrom+" → "+item.dateTo} · {item.preview.totalDays} ngày / {formatMinutes(item.preview.totalMinutes)} phút<br />{statusLabels[item.status]} · Phiên bản {item.revision}</Paragraph>
    <Alert type="info" showIcon message={action==="approve"?"Duyệt đồng thời ghi sử dụng phép và cập nhật công":action==="cancel"&&item.status==="APPROVED"?"Hủy đồng thời hoàn phép và tính lại công":"Ghi trạng thái và lý do xử lý"} description="Ngày lễ L không trừ phép năm. Hoàn phép giữ nguyên nguồn và hạn dùng. Nghỉ không tạo giờ làm thực tế; ngày chưa có kỳ mở được ghi chờ xử lý công." />
   <Form form={form} layout="vertical" requiredMark="optional" disabled={mutation.isPending} onFinish={values=>mutation.mutate(values)}>
    <Form.Item name="reason" label={action==="approve"?"Ghi chú duyệt":"Lý do xử lý"} rules={action==="approve"?[]:[{required:true,whitespace:true,message:"Nhập lý do xử lý đơn nghỉ."}]}><Input.TextArea rows={3} maxLength={2000} showCount autoFocus /></Form.Item>
@@ -86,7 +87,7 @@ export function LeaveRequestsWorkspace({canPlan}:{canPlan:boolean}) {
     {title:"Loại nghỉ",render:(_,r:LeaveRequestView)=>r.preview.leaveType.name},
     {title:"Thời gian",render:(_,r:LeaveRequestView)=>r.dateFrom+(r.dateTo!==r.dateFrom?" → "+r.dateTo:"")},
     {title:"Đơn vị",render:(_,r:LeaveRequestView)=>unitLabels[r.unit]},
-    {title:"Thời lượng",render:(_,r:LeaveRequestView)=>r.preview.totalDays+" ngày / "+r.preview.totalMinutes+" phút"},
+    {title:"Thời lượng",render:(_,r:LeaveRequestView)=>r.preview.totalDays+" ngày / "+formatMinutes(r.preview.totalMinutes)+" phút"},
     {title:"Trạng thái",render:(_,r:LeaveRequestView)=><Tag color={statusColors[r.status]}>{statusLabels[r.status]}</Tag>},
     {title:"Thao tác",render:(_,r:LeaveRequestView)=><Button onClick={()=>{setSelected(r.id);submit.reset();}}>Chi tiết</Button>}
    ]} />
@@ -94,7 +95,7 @@ export function LeaveRequestsWorkspace({canPlan}:{canPlan:boolean}) {
   <Pagination current={page} total={list.data?.total??0} pageSize={20} showSizeChanger={false} onChange={setPage} />
   <Drawer open={Boolean(selected)} title="Chi tiết đơn nghỉ" width={880} onClose={()=>setSelected(null)} className="leave-drawer" destroyOnHidden>
    {detail.isLoading?<Spin tip="Đang tải đơn nghỉ…" />:detail.isError?<Alert type="error" message="Không tải được đơn nghỉ" description={errorMessage(detail.error)} />:item&&<>
-    <Descriptions bordered size="small" column={1} items={[{key:"person",label:"Nhân sự",children:item.preview.employee.code+" · "+item.preview.employee.fullName},{key:"type",label:"Loại nghỉ",children:item.preview.leaveType.name},{key:"status",label:"Trạng thái",children:statusLabels[item.status]},{key:"reason",label:"Lý do",children:item.reason},{key:"document",label:"Chứng từ",children:item.documentReference||"Chưa cung cấp"},{key:"amount",label:"Thời lượng theo ca",children:item.preview.totalDays+" ngày / "+item.preview.totalMinutes+" phút"},{key:"revision",label:"Phiên bản",children:item.revision}]} />
+    <Descriptions bordered size="small" column={1} items={[{key:"person",label:"Nhân sự",children:item.preview.employee.code+" · "+item.preview.employee.fullName},{key:"type",label:"Loại nghỉ",children:item.preview.leaveType.name},{key:"status",label:"Trạng thái",children:statusLabels[item.status]},{key:"reason",label:"Lý do",children:item.reason},{key:"document",label:"Chứng từ",children:item.documentReference||"Chưa cung cấp"},{key:"amount",label:"Thời lượng theo ca",children:item.preview.totalDays+" ngày / "+formatMinutes(item.preview.totalMinutes)+" phút"},{key:"revision",label:"Phiên bản",children:item.revision}]} />
     {item.preview.warnings.map((w,i)=><Alert key={i} type="warning" showIcon message={w} />)}
        <Alert type={item.integration.status?"success":"info"} showIcon message={item.integration.status==="APPLIED"?"Đã tích hợp đơn nghỉ":item.integration.status==="REVERSED"?"Đã ghi nhận hoàn phép và hủy ảnh hưởng đơn":"Chưa phát sinh bút toán sử dụng phép"} description={item.integration.status?"Bút toán bất biến, gắn mã đơn và người xử lý. Nghỉ có lương/tính công theo loại nghỉ; không cộng vào phút làm thực tế.":"Nháp/chờ duyệt/trả lại/từ chối không giữ chỗ quỹ phép. Số dư được kiểm tra lại lúc duyệt."} />
         {item.integration.attendance?.some(a=>a.state!=="UPDATED")&&<Alert type="warning" showIcon message="Có ngày chờ xử lý công" description="Bút toán quỹ đã ghi nhận theo thao tác. Tạo/mở kỳ tương ứng rồi xử lý công; nguồn nghỉ được đồng bộ theo trạng thái hiện tại." />}

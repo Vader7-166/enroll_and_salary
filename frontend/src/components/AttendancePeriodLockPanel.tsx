@@ -10,6 +10,7 @@ import { periodLocksApi } from "../api/period-locks";
 import type { PeriodLockHistory, PeriodLockInput, PeriodLockIssue, PeriodLockSnapshot, PeriodLockSummary, PeriodLockToken, PeriodLockWorkshop, PeriodReturnInput } from "../api/period-locks";
 import type { TeamConfirmationDay, TeamConfirmationOvertime } from "../api/attendance-confirmations";
 import { TechnicalDetails } from "./TechnicalDetails";
+import { formatMinutes } from "../format";
 
 const { Title, Text } = Typography;
 const statusLabels: Record<string, string> = { PLANNED: "Chưa mở", OPEN: "Đang mở", CLOSED: "Đã chốt, chưa khóa", LOCKED: "Đã khóa" };
@@ -35,17 +36,17 @@ function LockedSourceRecords({ snapshot }: { snapshot: PeriodLockSnapshot }) {
       { key: "period", label: "Kỳ nguồn", children: snapshot.period.code },
       { key: "scope", label: "Phạm vi nguồn", children: snapshot.period.scopeName },
       { key: "dates", label: "Ngày công", children: `${snapshot.period.dateFrom} — ${snapshot.period.dateTo}` },
-      { key: "work", label: "Công / phút làm", children: `${number.format(snapshot.summary.workUnits)} công · ${number.format(snapshot.summary.workedMinutes)} phút` },
-      { key: "ot", label: "OT duyệt / thực tế / đủ điều kiện", children: `${number.format(snapshot.summary.overtimeApprovedMinutes)} / ${number.format(snapshot.summary.overtimeActualMinutes)} / ${number.format(snapshot.summary.overtimeEligibleMinutes)} phút` },
-      { key: "leave", label: "Nghỉ đã duyệt", children: `${snapshot.summary.approvedLeaveRequests} hồ sơ · ${number.format(snapshot.summary.leaveMinutes)} phút` },
+      { key: "work", label: "Công / phút làm", children: `${number.format(snapshot.summary.workUnits)} công · ${formatMinutes(snapshot.summary.workedMinutes)} phút` },
+      { key: "ot", label: "OT duyệt / thực tế / đủ điều kiện", children: `${formatMinutes(snapshot.summary.overtimeApprovedMinutes)} / ${formatMinutes(snapshot.summary.overtimeActualMinutes)} / ${formatMinutes(snapshot.summary.overtimeEligibleMinutes)} phút` },
+      { key: "leave", label: "Nghỉ đã duyệt", children: `${snapshot.summary.approvedLeaveRequests} hồ sơ · ${formatMinutes(snapshot.summary.leaveMinutes)} phút` },
     ]} />
     <section className="period-lock-source-table" aria-label="Công từng ngày trong nguồn đã khóa"><Title level={3}>Công từng nhân viên, ngày và tổ</Title>
       <div className="table-panel" role="region" tabIndex={0} aria-label="Nguồn ngày công đã khóa"><Table<FrozenDay> size="small" rowKey={row => row.scheduleId} dataSource={days} pagination={{ pageSize: 20, showSizeChanger: false }} components={{ body: { wrapper: SourceTableBody } }} scroll={{ x: 1250 }} locale={{ emptyText: "Nguồn không có ngày công theo lịch." }} columns={[
         { title: "Ngày công", dataIndex: "workDate", width: 125 },
         { title: "Nhân viên", width: 220, render: (_, row) => <><strong>{row.employee.code}</strong><span className="table-subtext">{row.employee.fullName}</span></> },
         { title: "Tổ / ca", width: 230, render: (_, row) => <>{row.teamName}<span className="table-subtext">{row.shiftCode}</span></> },
-        { title: "Công / làm việc", width: 160, align: "right", render: (_, row) => <>{number.format(Number(row.workUnits))} công<span className="table-subtext">{number.format(row.workedMinutes)} phút</span></> },
-        { title: "Nghỉ / ký hiệu", width: 150, render: (_, row) => <>{number.format(row.leave.minutes)} phút<span className="table-subtext">{row.leave.symbols.join(", ") || "Không nghỉ"}</span></> },
+        { title: "Công / làm việc", width: 160, align: "right", render: (_, row) => <>{number.format(Number(row.workUnits))} công<span className="table-subtext">{formatMinutes(row.workedMinutes)} phút</span></> },
+        { title: "Nghỉ / ký hiệu", width: 150, render: (_, row) => <>{formatMinutes(row.leave.minutes)} phút<span className="table-subtext">{row.leave.symbols.join(", ") || "Không nghỉ"}</span></> },
         { title: "Đối soát tại lúc khóa", width: 260, render: (_, row) => <>{attendanceLabels[row.status] ?? "Cần đối soát"}<span className="table-subtext">{row.flags.map(flag => flagLabels[flag] ?? "Ngoại lệ cần đối soát").join("; ") || "Không có ngoại lệ"}</span>{row.correctionId && <span className="table-subtext">Có giải trình đã áp dụng</span>}</> },
       ]} /></div>
     </section>
@@ -53,10 +54,10 @@ function LockedSourceRecords({ snapshot }: { snapshot: PeriodLockSnapshot }) {
       <div className="table-panel" role="region" tabIndex={0} aria-label="Nguồn tăng ca đã khóa"><Table<FrozenOvertime> size="small" rowKey={row => `${row.employeeId}:${row.teamName}:${row.workDate}`} dataSource={overtime} pagination={{ pageSize: 20, showSizeChanger: false }} components={{ body: { wrapper: SourceTableBody } }} scroll={{ x: 1200 }} locale={{ emptyText: "Nguồn không có OT thực tế." }} columns={[
         { title: "Ngày công", dataIndex: "workDate", width: 125 },
         { title: "Nhân viên / tổ", width: 270, render: (_, row) => <><strong>{row.employeeCode} · {row.employeeName}</strong><span className="table-subtext">{row.teamName}</span></> },
-        { title: "Đề nghị / duyệt", width: 155, align: "right", render: (_, row) => `${number.format(row.requestedMinutes)} / ${number.format(row.approvedMinutes)} phút` },
-        { title: "Thực tế / đủ điều kiện", width: 180, align: "right", render: (_, row) => `${number.format(row.actualMinutes)} / ${number.format(row.eligibleMinutes)} phút` },
-        { title: "Ngày / đêm", width: 155, align: "right", render: (_, row) => `${number.format(row.dayMinutes)} / ${number.format(row.nightMinutes)} phút` },
-        { title: "Ngoài duyệt / thiếu so với duyệt", width: 220, align: "right", render: (_, row) => `${number.format(row.unapprovedMinutes)} / ${number.format(row.unworkedApprovedMinutes)} phút` },
+        { title: "Đề nghị / duyệt", width: 155, align: "right", render: (_, row) => `${formatMinutes(row.requestedMinutes)} / ${formatMinutes(row.approvedMinutes)} phút` },
+        { title: "Thực tế / đủ điều kiện", width: 180, align: "right", render: (_, row) => `${formatMinutes(row.actualMinutes)} / ${formatMinutes(row.eligibleMinutes)} phút` },
+        { title: "Ngày / đêm", width: 155, align: "right", render: (_, row) => `${formatMinutes(row.dayMinutes)} / ${formatMinutes(row.nightMinutes)} phút` },
+        { title: "Ngoài duyệt / thiếu so với duyệt", width: 220, align: "right", render: (_, row) => `${formatMinutes(row.unapprovedMinutes)} / ${formatMinutes(row.unworkedApprovedMinutes)} phút` },
         { title: "Giải trình", width: 130, render: (_, row) => row.adjustmentId ? "Đã áp dụng" : "Không có" },
       ]} /></div>
     </section>
@@ -107,9 +108,9 @@ export function AttendancePeriodLockPanel({ user, periodId, onReviewWorkshop }: 
   const workshopColumns: ColumnsType<PeriodLockWorkshop> = [
     { title: "Phân xưởng", width: 260, render: (_, row) => <><strong>{row.workshop.code}</strong><span className="table-subtext">{row.workshop.name}</span></> },
     { title: "Chốt của Quản đốc", width: 180, render: (_, row) => <><Tag color={row.state === "CLOSED" || row.state === "LOCKED" ? "default" : "warning"} className={row.state === "CLOSED" || row.state === "LOCKED" ? "status-locked" : undefined} icon={row.state === "CLOSED" ? <CheckCircleOutlined /> : row.state === "LOCKED" ? <LockOutlined /> : undefined}>{workshopLabels[row.state] ?? "Cần rà soát"}</Tag><span className="table-subtext">Phiên bản {row.revision}</span></> },
-    { title: "Công / làm việc", width: 160, align: "right", render: (_, row) => <>{number.format(row.summary.workUnits)} công<span className="table-subtext">{number.format(row.summary.workedMinutes)} phút</span></> },
-    { title: "OT duyệt / thực tế / đủ điều kiện", width: 240, align: "right", render: (_, row) => `${number.format(row.summary.overtimeApprovedMinutes)} / ${number.format(row.summary.overtimeActualMinutes)} / ${number.format(row.summary.overtimeEligibleMinutes)} phút` },
-    { title: "Nghỉ đã duyệt", width: 150, align: "right", render: (_, row) => `${number.format(row.summary.leaveMinutes)} phút` },
+    { title: "Công / làm việc", width: 160, align: "right", render: (_, row) => <>{number.format(row.summary.workUnits)} công<span className="table-subtext">{formatMinutes(row.summary.workedMinutes)} phút</span></> },
+    { title: "OT duyệt / thực tế / đủ điều kiện", width: 240, align: "right", render: (_, row) => `${formatMinutes(row.summary.overtimeApprovedMinutes)} / ${formatMinutes(row.summary.overtimeActualMinutes)} / ${formatMinutes(row.summary.overtimeEligibleMinutes)} phút` },
+    { title: "Nghỉ đã duyệt", width: 150, align: "right", render: (_, row) => `${formatMinutes(row.summary.leaveMinutes)} phút` },
     { title: "Đối soát", width: 160, render: (_, row) => <Button size="small" onClick={() => onReviewWorkshop(row.workshop.id)}>Đối soát xưởng</Button> },
   ];
   return <section className="team-confirmation period-lock" aria-labelledby="period-lock-title">
@@ -121,9 +122,9 @@ export function AttendancePeriodLockPanel({ user, periodId, onReviewWorkshop }: 
       <Descriptions className="team-confirmation-summary" bordered size="small" column={{ xs: 1, sm: 2, xl: 3 }} items={[
         { key: "workshops", label: "Xưởng đã chốt hợp lệ", children: `${current.summary.closedWorkshops} / ${current.summary.workshops}` },
         { key: "people", label: "Nhân sự / ca đã xử lý", children: `${current.summary.employees} người · ${current.summary.processedDays}/${current.summary.scheduledDays} ca` },
-        { key: "work", label: "Công / làm việc", children: `${number.format(current.summary.workUnits)} công · ${number.format(current.summary.workedMinutes)} phút` },
-        { key: "ot", label: "OT duyệt / thực tế / đủ điều kiện", children: `${number.format(current.summary.overtimeApprovedMinutes)} / ${number.format(current.summary.overtimeActualMinutes)} / ${number.format(current.summary.overtimeEligibleMinutes)} phút` },
-        { key: "leave", label: "Nghỉ đã duyệt", children: `${current.summary.approvedLeaveRequests} hồ sơ · ${number.format(current.summary.leaveMinutes)} phút` },
+        { key: "work", label: "Công / làm việc", children: `${number.format(current.summary.workUnits)} công · ${formatMinutes(current.summary.workedMinutes)} phút` },
+        { key: "ot", label: "OT duyệt / thực tế / đủ điều kiện", children: `${formatMinutes(current.summary.overtimeApprovedMinutes)} / ${formatMinutes(current.summary.overtimeActualMinutes)} / ${formatMinutes(current.summary.overtimeEligibleMinutes)} phút` },
+        { key: "leave", label: "Nghỉ đã duyệt", children: `${current.summary.approvedLeaveRequests} hồ sơ · ${formatMinutes(current.summary.leaveMinutes)} phút` },
         { key: "previous", label: "Kỳ trước cùng loại/phạm vi", children: current.previousPeriod ? `${current.previousPeriod.code} · ${statusLabels[current.previousPeriod.status] ?? "Cần kiểm tra trạng thái"}` : current.initialization ? "Khởi tạo — không có kỳ trước đã tồn tại" : "Không có kỳ trước" },
       ]} />
       {current.period.status === "LOCKED" && <Alert type="success" showIcon message="Nguồn công đã khóa — chỉ đọc" description="Không mở khóa hoặc sửa kỳ này. Log đến sau không thay đổi bản lưu; phát sinh cần xử lý theo quy trình điều chỉnh ở kỳ đang mở." />}
@@ -151,7 +152,7 @@ export function AttendancePeriodLockPanel({ user, periodId, onReviewWorkshop }: 
       <TechnicalDetails title="Chi tiết kỹ thuật kỳ và kiểm tra nguồn"><pre>{JSON.stringify({ periodId, revision: current.revision, sourceHash: current.sourceHash, blockers: current.blockers, warnings: current.warnings }, null, 2)}</pre></TechnicalDetails>
     </div>}
     <Modal title={`Khóa kỳ công ${lockDecision?.code ?? ""}?`} open={Boolean(lockDecision)} onCancel={() => !lock.isPending && setLockDecision(undefined)} onOk={() => { if (lockDecision && lockTokenCurrent) lock.mutate(lockDecision.input); }} okText="Khóa kỳ công — không mở lại" cancelText="Tiếp tục rà soát" confirmLoading={lock.isPending} okButtonProps={{ disabled: !lockTokenCurrent || busy }} maskClosable={false}>
-      {lockDecision && <p>Lưu nguồn của {lockDecision.summary.workshops} xưởng, {number.format(lockDecision.summary.workUnits)} công và {number.format(lockDecision.summary.overtimeEligibleMinutes)} phút OT đủ điều kiện{lockDecision.initialization ? " của kỳ khởi tạo" : ""}. Sau khóa, không trả kỳ về Mở và không sửa nguồn này.</p>}
+      {lockDecision && <p>Lưu nguồn của {lockDecision.summary.workshops} xưởng, {number.format(lockDecision.summary.workUnits)} công và {formatMinutes(lockDecision.summary.overtimeEligibleMinutes)} phút OT đủ điều kiện{lockDecision.initialization ? " của kỳ khởi tạo" : ""}. Sau khóa, không trả kỳ về Mở và không sửa nguồn này.</p>}
       {!lockTokenCurrent && <Alert type="warning" showIcon message="Phiên bản rà soát đã thay đổi" description="Đóng hộp này, tải lại và rà soát lại trước khi khóa. Không tự gửi lại bằng nguồn mới." />}
       {lock.isError && <Alert type="error" showIcon message="Chưa khóa kỳ công" description={errorMessage(lock.error)} />}
     </Modal>

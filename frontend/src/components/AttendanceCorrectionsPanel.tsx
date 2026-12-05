@@ -9,6 +9,7 @@ import type { AuthUser } from "../api/hrtp";
 import { errorMessage } from "../api/client";
 import { correctionsApi } from "../api/corrections";
 import type { Correction, CorrectionInput, CorrectionItem, CorrectionKind, CorrectionStatus, CorrectionTarget } from "../api/corrections";
+import { formatMinutes } from "../format";
 
 const { Text } = Typography;
 const PAGE_SIZE = 20;
@@ -91,7 +92,7 @@ function snapshotEntries(snapshot: Record<string, unknown> | null, fields: strin
     if (SNAPSHOT_TIME_FIELDS[field]) return [{ field, value: vietnamTime(String(value)) }];
     if (SNAPSHOT_MINUTE_FIELDS[field]) {
       const minuteValue = Number(value);
-      return [{ field, value: Number.isFinite(minuteValue) ? minuteValue.toLocaleString("vi-VN") + " phút" : String(value) }];
+      return [{ field, value: Number.isFinite(minuteValue) ? formatMinutes(minuteValue) + " phút" : String(value) }];
     }
     if (field === "absent") return [{ field, value: value ? "Có" : "Không" }];
     if (field === "flags") return [{ field, value: Array.isArray(value) && value.length ? value.map(flag => SNAPSHOT_FLAGS[String(flag)] ?? String(flag)).join(", ") : "Không có" }];

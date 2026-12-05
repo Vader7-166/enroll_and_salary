@@ -12,6 +12,7 @@ import type { WorkshopClosureHistory, WorkshopClosureInput, WorkshopClosureIssue
 import { TeamConfirmationEvidence } from "./AttendanceTeamConfirmationPanel";
 import type { TeamConfirmationNavigationTarget } from "./AttendanceTeamConfirmationPanel";
 import { TechnicalDetails } from "./TechnicalDetails";
+import { formatMinutes } from "../format";
 
 const { Text, Title } = Typography;
 const stateLabels = { WAITING: "Chờ chốt", CLOSED: "Xưởng đã chốt", STALE: "Nguồn đã đổi — cần rà soát lại", RETURNED: "Đã trả lại để bổ sung" };
@@ -95,8 +96,8 @@ export function AttendanceWorkshopClosurePanel({ user, periodId, initialWorkshop
     { title: "Tổ", width: 230, render: (_, row) => <><strong>{row.team.code}</strong><span className="table-subtext">{row.team.name}</span></> },
     { title: "Xác nhận của Tổ trưởng", width: 195, render: (_, row) => <><Tag color={row.state === "CONFIRMED" ? "success" : "warning"}>{teamLabels[row.state]}</Tag><span className="table-subtext">Phiên bản {row.revision}</span></> },
     { title: "Công / nhân sự", width: 140, align: "right", render: (_, row) => <>{amount(row.summary.workUnits)} công<span className="table-subtext">{row.summary.employees} người · {row.summary.processedDays}/{row.summary.scheduledDays} ca</span></> },
-    { title: "OT duyệt / thực tế / đủ điều kiện", width: 220, align: "right", render: (_, row) => <>{amount(row.summary.overtimeApprovedMinutes)} / {amount(row.summary.overtimeActualMinutes)} / {amount(row.summary.overtimeEligibleMinutes)} phút</> },
-    { title: "Nghỉ đã duyệt", width: 160, align: "right", render: (_, row) => <>{row.summary.approvedLeaveRequests} hồ sơ<span className="table-subtext">{amount(row.summary.leaveMinutes)} phút</span></> },
+    { title: "OT duyệt / thực tế / đủ điều kiện", width: 220, align: "right", render: (_, row) => <>{formatMinutes(row.summary.overtimeApprovedMinutes)} / {formatMinutes(row.summary.overtimeActualMinutes)} / {formatMinutes(row.summary.overtimeEligibleMinutes)} phút</> },
+    { title: "Nghỉ đã duyệt", width: 160, align: "right", render: (_, row) => <>{row.summary.approvedLeaveRequests} hồ sơ<span className="table-subtext">{formatMinutes(row.summary.leaveMinutes)} phút</span></> },
     { title: "Việc cần xử lý / cảnh báo", width: 180, render: (_, row) => <Space wrap><Tag color={row.blockers.length ? "error" : "success"}>{row.blockers.length} chặn</Tag><Tag color={row.warnings.length ? "warning" : "default"}>{row.warnings.length} cảnh báo</Tag></Space> },
     { title: "Đối soát", width: 130, render: (_, row) => <Button size="small" onClick={() => setTeamId(row.team.id)}>Rà soát tổ</Button> },
   ];
@@ -124,9 +125,9 @@ export function AttendanceWorkshopClosurePanel({ user, periodId, initialWorkshop
       <Descriptions className="team-confirmation-summary" size="small" bordered column={{ xs: 1, sm: 2, xl: 4 }} items={[
         { key: "teams", label: "Tổ đã xác nhận", children: `${current.teams.filter(row => row.state === "CONFIRMED").length} / ${current.teams.length}` },
         { key: "people", label: "Nhân sự / ca", children: `${current.summary.employees} người · ${current.summary.processedDays}/${current.summary.scheduledDays} ca` },
-        { key: "work", label: "Công / làm việc", children: `${amount(current.summary.workUnits)} công · ${amount(current.summary.workedMinutes)} phút` },
-        { key: "leave", label: "Nghỉ đã duyệt", children: `${current.summary.approvedLeaveRequests} hồ sơ · ${amount(current.summary.leaveMinutes)} phút` },
-        { key: "overtime", label: "OT duyệt / thực tế / đủ điều kiện", span: 2, children: `${amount(current.summary.overtimeApprovedMinutes)} / ${amount(current.summary.overtimeActualMinutes)} / ${amount(current.summary.overtimeEligibleMinutes)} phút` },
+        { key: "work", label: "Công / làm việc", children: `${amount(current.summary.workUnits)} công · ${formatMinutes(current.summary.workedMinutes)} phút` },
+        { key: "leave", label: "Nghỉ đã duyệt", children: `${current.summary.approvedLeaveRequests} hồ sơ · ${formatMinutes(current.summary.leaveMinutes)} phút` },
+        { key: "overtime", label: "OT duyệt / thực tế / đủ điều kiện", span: 2, children: `${formatMinutes(current.summary.overtimeApprovedMinutes)} / ${formatMinutes(current.summary.overtimeActualMinutes)} / ${formatMinutes(current.summary.overtimeEligibleMinutes)} phút` },
         { key: "blockers", label: "Việc cần xử lý", children: <Tag color={current.blockers.length ? "error" : "success"}>{current.blockers.length}</Tag> },
         { key: "warnings", label: "Cảnh báo", children: current.warnings.length },
       ]} />
@@ -169,7 +170,7 @@ export function AttendanceWorkshopClosurePanel({ user, periodId, initialWorkshop
     </Modal>
     <Drawer title="Bản lưu lịch sử chốt phân xưởng" width={screens.md ? 760 : "100%"} open={Boolean(history)} onClose={() => setHistory(undefined)} destroyOnHidden>{history && <><Descriptions size="small" bordered column={1} items={[
       { key: "revision", label: "Phiên bản", children: history.revision }, { key: "action", label: "Thao tác", children: history.action === "CLOSE" ? "Chốt xưởng" : "Trả lại xưởng" }, { key: "actor", label: "Người thực hiện", children: history.actor.displayName }, { key: "date", label: "Thời điểm", children: time(history.occurredAt) }, { key: "note", label: "Ghi chú / lý do", children: history.note || "Không có ghi chú" },
-      ...(history.snapshot?.summary ? [{ key: "totals", label: "Số liệu tại thời điểm lưu", children: `${amount(history.snapshot.summary.workUnits)} công · ${history.snapshot.summary.employees} nhân sự · ${amount(history.snapshot.summary.overtimeEligibleMinutes)} phút OT đủ điều kiện · ${amount(history.snapshot.summary.leaveMinutes)} phút nghỉ` }] : []),
+      ...(history.snapshot?.summary ? [{ key: "totals", label: "Số liệu tại thời điểm lưu", children: `${amount(history.snapshot.summary.workUnits)} công · ${history.snapshot.summary.employees} nhân sự · ${formatMinutes(history.snapshot.summary.overtimeEligibleMinutes)} phút OT đủ điều kiện · ${formatMinutes(history.snapshot.summary.leaveMinutes)} phút nghỉ` }] : []),
     ]} /><Alert className="attendance-alert" type="info" showIcon message="Bản lưu bất biến tại thời điểm thao tác, không phải dữ liệu hiện hành." /><TechnicalDetails title="Chi tiết kỹ thuật bản lưu"><pre>{JSON.stringify({ id: history.id, sourceHash: history.sourceHash, snapshot: history.snapshot }, null, 2)}</pre></TechnicalDetails></>}</Drawer>
   </section>;
 }

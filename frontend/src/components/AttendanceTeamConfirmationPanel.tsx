@@ -8,6 +8,7 @@ import { ApiError, errorMessage } from "../api/client";
 import { attendanceConfirmationsApi } from "../api/attendance-confirmations";
 import type { SourceCoverageInput, TeamConfirmationCorrection, TeamConfirmationDay, TeamConfirmationIssue, TeamConfirmationOvertime, TeamConfirmationReview } from "../api/attendance-confirmations";
 import { TechnicalDetails } from "./TechnicalDetails";
+import { formatMinutes } from "../format";
 
 const { Text, Title } = Typography;
 const { TextArea } = Input;
@@ -66,7 +67,7 @@ function vietnamTime(value: string | null | undefined): string {
 }
 
 function minutes(value: number): string {
-  return `${value.toLocaleString("vi-VN")} phút`;
+  return `${formatMinutes(value)} phút`;
 }
 
 function vietnamLocalOffset(value: string): string | undefined {

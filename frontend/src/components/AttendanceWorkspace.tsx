@@ -18,6 +18,7 @@ import { AttendancePeriodLockPanel } from "./AttendancePeriodLockPanel";
 import type { AttendancePeriod, AttendanceProfile, Batch, DailyRow, ImportMapping, RawPunchState, RawRow } from "../api/attendance";
 import { TechnicalDetails } from "./TechnicalDetails";
 import { BusinessIllustration } from "./BusinessIllustration";
+import { formatMinutes, roundMinutes } from "../format";
 const { Title, Text, Paragraph } = Typography;
 const PAGE_SIZE = 20;
 const STANDARD_MAPPING: ImportMapping = {
@@ -29,7 +30,6 @@ const rawStateLabels: Record<RawPunchState, string> = { PROCESSED: "Đã xử l�
 const directionLabels = { IN: "Vào", OUT: "Ra", AUTO: "Tự xác định" };
 const dateTimeFormatter = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "medium", timeZone: "Asia/Ho_Chi_Minh" });
 const shortTimeFormatter = new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Ho_Chi_Minh" });
-const minuteFormatter = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 function TableBody(props: HTMLAttributes<HTMLTableSectionElement>) {
   return <tbody {...props} tabIndex={0} aria-label="Dữ liệu chấm công" />;
 }
@@ -49,8 +49,9 @@ function shortVietnamTime(value: string | null | undefined): string {
 }
 
 function minutes(value: number): string {
-  const hours = Math.floor(value / 60);
-  return `${hours}g ${minuteFormatter.format(value % 60)}p`;
+  const rounded = roundMinutes(value);
+  const hours = Math.floor(rounded / 60);
+  return `${hours}g ${formatMinutes(roundMinutes(rounded - hours * 60))}p`;
 }
 
 
