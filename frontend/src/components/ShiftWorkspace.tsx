@@ -9,6 +9,7 @@ import { organizationApi } from "../api/hrtp";
 import { errorMessage } from "../api/client";
 import { shiftsApi } from "../api/shifts";
 import type { PlanFilters, PlanInput, PlanSlot, PlanStatus, ScheduleEntry, Shift, ShiftInput, ShiftPlan } from "../api/shifts";
+import { unitSearchProps } from "../search";
 
 const { Title, Paragraph, Text } = Typography;
 const statusLabels: Record<PlanStatus, string> = { DRAFT: "Nháp", PENDING: "Chờ duyệt", APPROVED: "Đã duyệt", RETURNED: "Trả lại", CANCELLED: "Đã hủy" };
@@ -45,7 +46,7 @@ function DefinitionEditor({ shift, units, onClose }: { shift: Shift | null; unit
   });
   return <Modal className="shift-modal" title={shift ? "Sửa ca làm việc" : "Thêm ca làm việc"} open onCancel={onClose} footer={null} width={700} destroyOnHidden>
     <Form form={form} name="shift-definition" layout="vertical" requiredMark="optional" initialValues={shift ?? { kind: "DAY", startTime: "06:00", endTime: "14:00", crossesMidnight: false, breakStartOffset: 240, breakMinutes: 30, paidBreak: true }} onFinish={values => mutation.mutate(values)} disabled={mutation.isPending}>
-      <Form.Item name="orgUnitId" label="Đơn vị áp dụng (được kế thừa xuống đơn vị con)" rules={required}><Select disabled={Boolean(shift)} showSearch optionFilterProp="label" options={units.map(u => ({ value: u.id, label: u.pathLabel }))} /></Form.Item>
+      <Form.Item name="orgUnitId" label="Đơn vị áp dụng (được kế thừa xuống đơn vị con)" rules={required}><Select {...unitSearchProps} disabled={Boolean(shift)} options={units.map(u => ({ value: u.id, label: u.pathLabel }))} /></Form.Item>
       <div className="form-grid">
         <Form.Item name="code" label="Mã ca" rules={[...required, { pattern: /^[A-Z0-9][A-Z0-9_-]{0,31}$/, message: "Tối đa 32 ký tự in hoa, số, _ hoặc -." }]}><Input maxLength={32} /></Form.Item>
         <Form.Item name="name" label="Tên ca" rules={required}><Input maxLength={120} /></Form.Item>
@@ -103,7 +104,7 @@ function PlanEditor({ plan, units, onClose, onSaved }: { plan: ShiftPlan | null;
   return <Modal className="shift-modal" title={plan ? "Sửa lịch nháp / trả lại" : "Lập lịch phân ca"} open onCancel={onClose} footer={null} width={850} destroyOnHidden>
     <Form form={form} name="shift-plan" layout="vertical" requiredMark="optional" disabled={mutation.isPending} initialValues={{ title: plan?.title, teamOrgUnitId: plan?.teamOrgUnitId, slots: plan ? [...grouped.values()] : [{ workDate: today, mode: "ALL" }] }} onFinish={values => mutation.mutate(values)}>
       <Form.Item name="title" label="Tên lịch" rules={required}><Input maxLength={160} /></Form.Item>
-      <Form.Item name="teamOrgUnitId" label="Tổ / đơn vị có nhân sự trực thuộc" rules={required}><Select disabled={Boolean(plan)} showSearch optionFilterProp="label" options={units.filter(u => u.type === "TEAM" || u.type === "DEPARTMENT").map(u => ({ value: u.id, label: u.pathLabel }))} onChange={() => { form.setFieldValue("slots", [{ workDate: today, mode: "ALL" }]); }} /></Form.Item>
+      <Form.Item name="teamOrgUnitId" label="Tổ / đơn vị có nhân sự trực thuộc" rules={required}><Select {...unitSearchProps} disabled={Boolean(plan)} options={units.filter(u => u.type === "TEAM" || u.type === "DEPARTMENT").map(u => ({ value: u.id, label: u.pathLabel }))} onChange={() => { form.setFieldValue("slots", [{ workDate: today, mode: "ALL" }]); }} /></Form.Item>
       <Alert type="info" showIcon message="Tối đa 8 giờ/ngày, 48 giờ/tuần (thứ Hai–Chủ nhật); nghỉ chuyển ca ít nhất 12 giờ. Nháp/chờ duyệt chưa phải lịch chính thức." />
       {definitions.isError && <Alert type="error" message="Không tải được danh mục ca" description={errorMessage(definitions.error)} />}
       <Form.List name="slots" rules={[{ validator: async (_, rows) => { if (!rows?.length) throw new Error("Thêm ít nhất một ngày phân ca."); if (rows.length > 31) throw new Error("Mỗi lịch tối đa 31 dòng ngày/ca."); } }]}>
@@ -146,7 +147,7 @@ export function ShiftWorkspace({ user }: { user: AuthUser }) {
   const toolbar = <div className="context-strip shift-filters" aria-label="Bộ lọc lịch ca">
     <label>Từ ngày<Input aria-label="Lịch ca từ ngày" type="date" value={filters.dateFrom} onChange={e => setFilters({ ...filters, dateFrom: e.target.value })} /></label>
     <label>Đến ngày<Input aria-label="Lịch ca đến ngày" type="date" value={filters.dateTo} onChange={e => setFilters({ ...filters, dateTo: e.target.value })} /></label>
-    <label>Đơn vị<Select className="full-width" aria-label="Lọc đơn vị lịch ca" allowClear showSearch optionFilterProp="label" value={filters.teamOrgUnitId} options={units.filter(u => u.type === "TEAM" || u.type === "DEPARTMENT").map(u => ({ value: u.id, label: u.pathLabel }))} onChange={teamOrgUnitId => setFilters({ ...filters, teamOrgUnitId })} /></label>
+    <label>Đơn vị<Select {...unitSearchProps} className="full-width" aria-label="Lọc đơn vị lịch ca" allowClear value={filters.teamOrgUnitId} options={units.filter(u => u.type === "TEAM" || u.type === "DEPARTMENT").map(u => ({ value: u.id, label: u.pathLabel }))} onChange={teamOrgUnitId => setFilters({ ...filters, teamOrgUnitId })} /></label>
     {tab === "plans" && <label>Trạng thái<Select className="full-width" aria-label="Lọc trạng thái lịch ca" allowClear value={filters.status} options={Object.entries(statusLabels).map(([value, label]) => ({ value, label }))} onChange={status => setFilters({ ...filters, status })} /></label>}
   </div>;
   return <div className="content-stack shift-workspace">

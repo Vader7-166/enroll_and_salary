@@ -7,6 +7,7 @@ import { errorMessage } from "../api/client";
 import { employeeApi, organizationApi } from "../api/hrtp";
 import { siBenefitApi } from "../api/si-benefits";
 import type { AbsenceRate, SiBenefitRecord } from "../api/si-benefits";
+import { unitSearchProps } from "../search";
 
 const { Text, Paragraph } = Typography;
 const vnd = (value: string | null | undefined) => value == null ? "—" : Number(value).toLocaleString("vi-VN") + " đ";
@@ -90,7 +91,7 @@ export function AbsenceRatePanel() {
   return <div className="tab-stack">
     <Paragraph type="secondary">Tỷ lệ vắng = ngày vắng (đơn nghỉ đã duyệt, không gồm ngày lễ, cộng vắng không có đơn) ÷ ca kế hoạch theo lịch đã duyệt.</Paragraph>
     <div className="context-strip" aria-label="Bộ lọc tỷ lệ vắng"><Space wrap>
-      <Select style={{ minWidth: 260 }} placeholder="Chọn phân xưởng/tổ" value={query.workshopOrgUnitId} onChange={value => setQuery({ ...query, workshopOrgUnitId: value })} showSearch optionFilterProp="label" options={(context.data?.units ?? []).filter(unit => unit.type === "DEPARTMENT" || unit.type === "TEAM").map(unit => ({ value: unit.id, label: unit.pathLabel }))} />
+      <Select {...unitSearchProps} style={{ minWidth: 260 }} placeholder="Chọn phân xưởng/tổ" value={query.workshopOrgUnitId} onChange={value => setQuery({ ...query, workshopOrgUnitId: value })} options={(context.data?.units ?? []).filter(unit => unit.type === "DEPARTMENT" || unit.type === "TEAM").map(unit => ({ value: unit.id, label: unit.pathLabel }))} />
       <Input type="date" value={query.dateFrom} onChange={event => setQuery({ ...query, dateFrom: event.target.value })} /><Input type="date" value={query.dateTo} onChange={event => setQuery({ ...query, dateTo: event.target.value })} />
     </Space></div>
     {rate.isError && <Alert type="error" showIcon message="Không tải được tỷ lệ vắng" description={errorMessage(rate.error)} />}

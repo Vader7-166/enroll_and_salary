@@ -6,6 +6,7 @@ import { errorMessage, ApiError } from "../api/client";
 import type { AuthUser, OrgUnit } from "../api/hrtp";
 import { rotationApi, shiftsApi } from "../api/shifts";
 import type { RotationPattern, Shift, ShiftPlan, ShiftSwap } from "../api/shifts";
+import { unitSearchProps } from "../search";
 
 const { Text } = Typography;
 const SWAP: Record<ShiftSwap["status"], [string, string]> = { PENDING: ["Chờ duyệt", "gold"], APPROVED: ["Đã duyệt", "success"], RETURNED: ["Trả lại", "orange"], REJECTED: ["Từ chối", "red"], CANCELLED: ["Đã hủy", "default"] };
@@ -39,7 +40,7 @@ export function RotationPatternsTab({ canManage, units, shifts }: { canManage: b
       <Form form={form} layout="vertical" requiredMark="optional" initialValues={{ minRestMinutes: 720, sequence: [undefined] }}
         onFinish={values => create.mutate({ ...values, sequence: (values.sequence as Array<string | undefined>).map(item => item && item !== "REST" ? item : null) })}>
         <div className="form-grid">
-          <Form.Item name="siteOrgUnitId" label="Cơ sở" rules={[{ required: true }]}><Select options={units.filter(unit => unit.type === "SITE").map(unit => ({ value: unit.id, label: unit.pathLabel }))} /></Form.Item>
+          <Form.Item name="siteOrgUnitId" label="Cơ sở" rules={[{ required: true }]}><Select {...unitSearchProps} options={units.filter(unit => unit.type === "SITE").map(unit => ({ value: unit.id, label: unit.pathLabel }))} /></Form.Item>
           <Form.Item name="code" label="Mã" rules={[{ required: true }]}><Input /></Form.Item>
           <Form.Item name="name" label="Tên" rules={[{ required: true, whitespace: true }]}><Input /></Form.Item>
           <Form.Item name="effectiveFrom" label="Hiệu lực từ" rules={[{ required: true }]}><Input type="date" /></Form.Item>
@@ -102,7 +103,7 @@ export function CopyPreviousButton({ units, onCreated }: { units: OrgUnit[]; onC
     <Button onClick={() => { setResult(null); setOpen(true); }}>Sao chép lịch kỳ trước</Button>
     <Modal title="Sao chép lịch đã duyệt của kỳ trước" open={open} onCancel={() => setOpen(false)} footer={null} destroyOnHidden>
       <Form form={form} layout="vertical" initialValues={{ mode: "WEEKDAY" }} onFinish={values => copy.mutate(values)}>
-        <Form.Item name="teamOrgUnitId" label="Đơn vị" rules={[{ required: true }]}><Select showSearch optionFilterProp="label" options={units.filter(unit => unit.type === "TEAM" || unit.type === "DEPARTMENT").map(unit => ({ value: unit.id, label: unit.pathLabel }))} /></Form.Item>
+        <Form.Item name="teamOrgUnitId" label="Đơn vị" rules={[{ required: true }]}><Select {...unitSearchProps} options={units.filter(unit => unit.type === "TEAM" || unit.type === "DEPARTMENT").map(unit => ({ value: unit.id, label: unit.pathLabel }))} /></Form.Item>
         <Form.Item name="title" label="Tên lịch mới" rules={[{ required: true, whitespace: true }]}><Input /></Form.Item>
         <div className="form-grid">
           <Form.Item name="sourceFrom" label="Kỳ nguồn từ" rules={[{ required: true }]}><Input type="date" /></Form.Item><Form.Item name="sourceTo" label="Kỳ nguồn đến" rules={[{ required: true }]}><Input type="date" /></Form.Item>

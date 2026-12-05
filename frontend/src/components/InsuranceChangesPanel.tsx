@@ -6,6 +6,7 @@ import { errorMessage } from "../api/client";
 import { organizationApi } from "../api/hrtp";
 import { insuranceChangesApi } from "../api/social-insurance";
 import type { C12Difference, InsuranceChangeItem } from "../api/social-insurance";
+import { unitSearchProps } from "../search";
 
 const { Paragraph, Text } = Typography;
 const vnd = (value: string | null | undefined) => value == null || value === "" ? "—" : Number(value).toLocaleString("vi-VN");
@@ -23,7 +24,7 @@ function useSites() {
 function Filters({ site, month, onSite, onMonth }: { site?: string; month: string; onSite: (value: string) => void; onMonth: (value: string) => void }) {
   const sites = useSites();
   return <div className="workspace-filters">
-    <label>Cơ sở<Select value={site} onChange={onSite} style={{ minWidth: 220 }} placeholder="Chọn cơ sở" options={sites.map(unit => ({ value: unit.id, label: unit.pathLabel }))} /></label>
+    <label>Cơ sở<Select {...unitSearchProps} value={site} onChange={onSite} style={{ minWidth: 220 }} placeholder="Chọn cơ sở" options={sites.map(unit => ({ value: unit.id, label: unit.pathLabel }))} /></label>
     <label>Tháng<Input type="month" value={month} onChange={event => event.target.value && onMonth(event.target.value)} /></label>
   </div>;
 }

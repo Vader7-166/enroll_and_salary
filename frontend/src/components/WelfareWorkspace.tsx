@@ -8,6 +8,7 @@ import type { AuthUser } from "../api/hrtp";
 import { payrollInputsApi } from "../api/payroll-inputs";
 import { welfareApi } from "../api/welfare";
 import type { BenefitBatchDetail, BenefitBatchSummary, BenefitCatalogItem, WelfareCostRow } from "../api/welfare";
+import { unitSearchProps } from "../search";
 
 const { Title, Text } = Typography;
 const vnd = (value: string | null | undefined) => value == null ? "—" : Number(value).toLocaleString("vi-VN") + " đ";
@@ -54,7 +55,7 @@ function CatalogTab({ canManage }: { canManage: boolean }) {
           <Form.Item name="code" label="Mã" rules={[{ required: true, pattern: /^[A-Za-z0-9][A-Za-z0-9_-]{1,63}$/, message: "Mã gồm chữ, số, gạch." }]}><Input /></Form.Item>
           <Form.Item name="category" label="Loại" rules={[{ required: true }]}><Select options={CATEGORIES.map(([value, label]) => ({ value, label }))} /></Form.Item>
         </div>
-        <Form.Item name="orgUnitId" label="Áp dụng cho" rules={[{ required: true }]}><Select loading={context.isLoading} options={(context.data?.units ?? []).filter(unit => unit.type === "COMPANY" || unit.type === "SITE").map(unit => ({ value: unit.id, label: unit.pathLabel }))} /></Form.Item>
+        <Form.Item name="orgUnitId" label="Áp dụng cho" rules={[{ required: true }]}><Select {...unitSearchProps} loading={context.isLoading} options={(context.data?.units ?? []).filter(unit => unit.type === "COMPANY" || unit.type === "SITE").map(unit => ({ value: unit.id, label: unit.pathLabel }))} /></Form.Item>
         <div className="form-grid">
           <Form.Item name={["version", "name"]} label="Tên" rules={[{ required: true, whitespace: true }]}><Input /></Form.Item>
           <Form.Item name={["version", "amount"]} label="Mức hưởng (đồng)" rules={[{ required: true, pattern: /^\d+$/, message: "Số tiền nguyên." }]}><Input inputMode="numeric" /></Form.Item>
@@ -143,7 +144,7 @@ function BatchesTab({ canManage }: { canManage: boolean }) {
           <Form.Item name="periodCode" label="Mã kỳ phúc lợi" rules={[{ required: true, message: "Ví dụ 2026-10 hoặc TET-2027." }]}><Input placeholder="2026-10" /></Form.Item>
           <Form.Item name="referenceDate" label="Ngày tham chiếu điều kiện" rules={[{ required: true }]}><Input type="date" /></Form.Item>
         </div>
-        <Form.Item name="scopeOrgUnitId" label="Đối tượng (đơn vị)" rules={[{ required: true }]}><Select loading={context.isLoading} showSearch optionFilterProp="label" options={context.data?.units.map(unit => ({ value: unit.id, label: unit.pathLabel }))} /></Form.Item>
+        <Form.Item name="scopeOrgUnitId" label="Đối tượng (đơn vị)" rules={[{ required: true }]}><Select {...unitSearchProps} loading={context.isLoading} options={context.data?.units.map(unit => ({ value: unit.id, label: unit.pathLabel }))} /></Form.Item>
         {chosen?.current?.payrollIncluded && <Form.Item name="payrollPeriodId" label="Kỳ lương nhận khoản" rules={[{ required: true }]}><Select loading={periods.isLoading} options={periods.data?.items.filter(item => item.status === "OPEN").map(item => ({ value: item.id, label: item.code }))} /></Form.Item>}
         {create.isError && <Alert type="error" showIcon message="Không lập được danh sách" description={errorMessage(create.error)} />}
         <Space className="modal-actions"><Button onClick={() => setOpen(false)}>Hủy</Button><Button type="primary" htmlType="submit" loading={create.isPending}>Lọc danh sách</Button></Space>

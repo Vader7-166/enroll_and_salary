@@ -19,6 +19,7 @@ import type { AttendancePeriod, AttendanceProfile, Batch, DailyRow, ImportMappin
 import { TechnicalDetails } from "./TechnicalDetails";
 import { BusinessIllustration } from "./BusinessIllustration";
 import { formatMinutes, roundMinutes } from "../format";
+import { unitSearchProps } from "../search";
 const { Title, Text, Paragraph } = Typography;
 const PAGE_SIZE = 20;
 const STANDARD_MAPPING: ImportMapping = {
@@ -246,9 +247,9 @@ export function AttendanceWorkspace({ user }: { user: AuthUser }) {
   return <section className="attendance-workspace" aria-labelledby="attendance-title">
     <div className="page-heading page-heading-illustrated"><div><p className="eyebrow">THEO DÕI THỜI GIAN</p><Title id="attendance-title" level={1}>Chấm công</Title></div><BusinessIllustration kind="attendance" className="business-art-header" /></div>
     <section className="filter-panel attendance-filters" aria-label="Phạm vi và bộ lọc chấm công">
-      <div><Text strong>Địa điểm</Text><Select aria-label="Địa điểm" value={siteId} onChange={chooseSite} placeholder="Chọn địa điểm" options={context.data.sites.map(site => ({ value: site.id, label: `${site.code} · ${site.name}` }))} /></div>
+      <div><Text strong>Địa điểm</Text><Select {...unitSearchProps} aria-label="Địa điểm" value={siteId} onChange={chooseSite} placeholder="Chọn địa điểm" options={context.data.sites.map(site => ({ value: site.id, label: `${site.code} · ${site.name}` }))} /></div>
       <div><Text strong>Kỳ tham chiếu</Text><Select aria-label="Kỳ tham chiếu" value={periodId} onChange={choosePeriod} disabled={!siteId} placeholder="Chọn kỳ công" options={sitePeriods.map(period => ({ value: period.id, label: period.code }))} /></div>
-      {tab !== "workshop-closure" && tab !== "period-lock" && <><div><Text strong>Đơn vị</Text><Select aria-label="Đơn vị" value={orgUnitId} disabled={!siteId} onChange={value => { setOrgUnitId(value); setBoardPage(1); }} allowClear placeholder="Tất cả đơn vị" options={context.data.units.filter(unit => unit.siteId === siteId).map(unit => ({ value: unit.id, label: `${unit.code} · ${unit.name}` }))} /></div>
+      {tab !== "workshop-closure" && tab !== "period-lock" && <><div><Text strong>Đơn vị</Text><Select {...unitSearchProps} aria-label="Đơn vị" value={orgUnitId} disabled={!siteId} onChange={value => { setOrgUnitId(value); setBoardPage(1); }} allowClear placeholder="Tất cả đơn vị" options={context.data.units.filter(unit => unit.siteId === siteId).map(unit => ({ value: unit.id, label: `${unit.code} · ${unit.name}` }))} /></div>
       <div><Text strong>Tìm nhân viên</Text><Input aria-label="Tìm nhân viên" value={search} onChange={event => { setSearch(event.target.value); setBoardPage(1); }} placeholder="Mã hoặc họ tên" /></div></>}
     </section>
     {!siteId || !periodId ? <Alert type="info" showIcon message="Chọn địa điểm và kỳ tham chiếu để xem bảng công." /> : <>

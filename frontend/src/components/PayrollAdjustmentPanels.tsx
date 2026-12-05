@@ -7,6 +7,7 @@ import { employeeApi, organizationApi } from "../api/hrtp";
 import { payrollApi } from "../api/payroll";
 import { payrollAdjustmentsApi } from "../api/payroll-adjustments";
 import type { BonusAllocation, BonusPlan, BonusType, PayrollAdjustmentRow, RetroCalculation, RetroCandidateRow, RetroPeriod } from "../api/payroll-adjustments";
+import { unitSearchProps } from "../search";
 
 const { Text, Title } = Typography;
 const money = (value: string | number) => Math.round(Number(value)).toLocaleString("vi-VN") + " đ";
@@ -53,7 +54,7 @@ function BonusDrawer({ id, onClose }: { id: string; onClose: () => void }) {
         <Title level={5}>Thêm người nhận</Title>
         <Radio.Group value={target} onChange={event => setTarget(event.target.value)} options={[{ value: "employees", label: "Theo nhân viên" }, { value: "unit", label: "Theo đơn vị" }]} optionType="button" />
         <Space wrap align="end">
-          {target === "employees" ? <EmployeePicker value={employeeIds} onChange={setEmployeeIds} /> : <Select showSearch optionFilterProp="label" style={{ minWidth: 320 }} value={orgUnitId} onChange={setOrgUnitId} placeholder="Chọn đơn vị" options={(organization.data?.units ?? []).map(unit => ({ value: unit.id, label: `${unit.code} — ${unit.name}` }))} />}
+          {target === "employees" ? <EmployeePicker value={employeeIds} onChange={setEmployeeIds} /> : <Select {...unitSearchProps} style={{ minWidth: 320 }} value={orgUnitId} onChange={setOrgUnitId} placeholder="Chọn đơn vị" options={(organization.data?.units ?? []).map(unit => ({ value: unit.id, label: `${unit.code} — ${unit.name}` }))} />}
           {plan.calculationMode === "FORMULA" && variables.map(variable => <label key={variable.name}>{variable.name}<Input style={{ width: 140 }} value={inputs[variable.name] ?? ""} placeholder={variable.defaultValue ?? "bắt buộc"} onChange={event => setInputs(current => ({ ...current, [variable.name]: event.target.value }))} /></label>)}
           <Button type="primary" icon={<PlusOutlined />} loading={allocate.isPending} disabled={target === "unit" ? !orgUnitId : !employeeIds.length} onClick={() => allocate.mutate()}>Thêm</Button>
         </Space>

@@ -13,6 +13,7 @@ import { TeamConfirmationEvidence } from "./AttendanceTeamConfirmationPanel";
 import type { TeamConfirmationNavigationTarget } from "./AttendanceTeamConfirmationPanel";
 import { TechnicalDetails } from "./TechnicalDetails";
 import { formatMinutes } from "../format";
+import { unitSearchProps } from "../search";
 
 const { Text, Title } = Typography;
 const stateLabels = { WAITING: "Chờ chốt", CLOSED: "Xưởng đã chốt", STALE: "Nguồn đã đổi — cần rà soát lại", RETURNED: "Đã trả lại để bổ sung" };
@@ -115,7 +116,7 @@ export function AttendanceWorkshopClosurePanel({ user, periodId, initialWorkshop
   return <section className="team-confirmation workshop-closure" aria-labelledby="workshop-closure-title">
 
     <div className="team-confirmation-toolbar"><div><Title level={2} id="workshop-closure-title">Chốt công phân xưởng</Title></div><Button disabled={!workshopId || close.isPending || sendBack.isPending} loading={review.isFetching} onClick={refresh}>Tải lại</Button></div>
-    <div className="team-confirmation-picker"><label htmlFor="workshop-closure-select">Phân xưởng trong phạm vi</label><Select id="workshop-closure-select" aria-label="Phân xưởng trong phạm vi" virtual={false} loading={workshops.isLoading} value={workshopId} placeholder="Chọn phân xưởng để đối soát" onChange={id => { setWorkshopId(id); setTeamId(undefined); setHistory(undefined); close.reset(); sendBack.reset(); }} options={workshops.data?.items.map(workshop => ({ value: workshop.id, label: `${workshop.code} · ${workshop.name}` }))} /></div>
+    <div className="team-confirmation-picker"><label htmlFor="workshop-closure-select">Phân xưởng trong phạm vi</label><Select {...unitSearchProps} id="workshop-closure-select" aria-label="Phân xưởng trong phạm vi" virtual={false} loading={workshops.isLoading} value={workshopId} placeholder="Chọn phân xưởng để đối soát" onChange={id => { setWorkshopId(id); setTeamId(undefined); setHistory(undefined); close.reset(); sendBack.reset(); }} options={workshops.data?.items.map(workshop => ({ value: workshop.id, label: `${workshop.code} · ${workshop.name}` }))} /></div>
     {workshops.isError && <Alert type="error" showIcon message="Không tải được phân xưởng" description={errorMessage(workshops.error)} action={<Button onClick={() => void workshops.refetch()}>Thử lại</Button>} />}
     {workshops.isSuccess && workshops.data.items.length === 0 && <Empty description="Không có phân xưởng có công trong phạm vi kỳ và quyền của bạn." />}
     {review.isLoading && workshopId && <Spin tip="Đang kiểm tra nguồn và xác nhận các tổ…"><div className="workshop-loading" /></Spin>}

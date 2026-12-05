@@ -12,6 +12,7 @@ import type { LeaveBalanceAction, LeaveBalanceView, LeaveEmployee, LeaveEntitlem
 import type { AuthUser } from "../api/hrtp";
 import { LeaveRequestsWorkspace } from "./LeaveRequestsWorkspace";
 import { TechnicalDetails } from "./TechnicalDetails";
+import { unitSearchProps } from "../search";
 
 const { Title, Text } = Typography;
 const required = [{ required: true, whitespace: true, message: "Trường này là bắt buộc." }];
@@ -231,7 +232,7 @@ function TypeEditor({ item, units, open, onClose }: { item: LeaveTypeHeader | nu
     <Form form={form} layout="vertical" requiredMark="optional" disabled={mutation.isPending} onFinish={(values) => mutation.mutate(values)}>
       {item && <Alert type="info" showIcon message={`Phiên bản kế tiếp của ${item.code}`} description="Hệ thống bảo toàn lịch sử; thời điểm hiệu lực không được chồng lấn phiên bản có trước." />}
       <div className="form-grid leave-form-grid">
-        {!item && <Form.Item name="orgUnitId" label="Đơn vị áp dụng" rules={required}><Select showSearch optionFilterProp="label" options={units.map((unit) => ({ value: unit.id, label: `${unit.code} — ${unit.name}` }))} /></Form.Item>}
+        {!item && <Form.Item name="orgUnitId" label="Đơn vị áp dụng" rules={required}><Select {...unitSearchProps} options={units.map((unit) => ({ value: unit.id, label: `${unit.code} — ${unit.name}` }))} /></Form.Item>}
         {!item && <Form.Item name="code" label="Mã loại nghỉ" rules={[...required, { pattern: /^[A-Za-z][A-Za-z0-9_]{1,31}$/, message: "Bắt đầu bằng chữ; dùng 2–32 ký tự chữ, số hoặc gạch dưới." }]}><Input maxLength={32} /></Form.Item>}
         <Form.Item name="name" label="Tên loại nghỉ" rules={required}><Input maxLength={150} /></Form.Item>
         <Form.Item name="attendanceSymbol" label="Ký hiệu chấm công" rules={required}><Input maxLength={12} /></Form.Item>
@@ -308,7 +309,7 @@ function PolicyEditor({ item, units, open, onClose }: { item: LeavePolicyHeader 
     <Form form={form} layout="vertical" requiredMark="optional" disabled={mutation.isPending} onFinish={(values) => mutation.mutate(values)}>
       {item && <Alert type="info" showIcon message="Tạo chính sách kế tiếp" description="Phiên bản đang có vẫn được lưu để đối chiếu và truy vết." />}
       <div className="form-grid leave-form-grid">
-        {!item && <Form.Item name="orgUnitId" label="Đơn vị áp dụng" rules={required}><Select showSearch optionFilterProp="label" options={units.map((unit) => ({ value: unit.id, label: `${unit.code} — ${unit.name}` }))} /></Form.Item>}
+        {!item && <Form.Item name="orgUnitId" label="Đơn vị áp dụng" rules={required}><Select {...unitSearchProps} options={units.map((unit) => ({ value: unit.id, label: `${unit.code} — ${unit.name}` }))} /></Form.Item>}
         <Form.Item name="name" label="Tên chính sách" rules={required}><Input maxLength={150} /></Form.Item>
         <Form.Item name="normalDays" label="Ngày phép điều kiện bình thường" rules={[{ required: true, type: "number", min: 12, max: 366, message: "Từ 12 đến 366 ngày." }]}><InputNumber min={12} max={366} precision={0} /></Form.Item>
         <Form.Item name="hazardousDays" label="Ngày phép điều kiện nặng nhọc" rules={[{ required: true, type: "number", min: 14, max: 366, message: "Từ 14 đến 366 ngày." }]}><InputNumber min={14} max={366} precision={0} /></Form.Item>
@@ -374,7 +375,7 @@ function CatalogWorkspace({ canConfigure }: { canConfigure: boolean }) {
   ];
   const filterBar = <section className="leave-filters" aria-label="Bộ lọc cấu hình nghỉ phép">
     <Input.Search placeholder="Tìm mã hoặc tên" allowClear value={search} onChange={(event) => setSearch(event.target.value)} onSearch={(value) => setSearch(value.trim())} enterButton={<SearchOutlined />} />
-    <Select aria-label="Lọc theo đơn vị" allowClear placeholder="Tất cả đơn vị trong phạm vi" value={orgUnitId} options={unitOptions} loading={context.isLoading} onChange={setOrgUnitId} />
+    <Select {...unitSearchProps} aria-label="Lọc theo đơn vị" allowClear placeholder="Tất cả đơn vị trong phạm vi" value={orgUnitId} options={unitOptions} loading={context.isLoading} onChange={setOrgUnitId} />
     <label>Áp dụng tại ngày<Input type="date" value={asOf} onChange={(event) => setAsOf(event.target.value || vietnamToday())} /></label>
   </section>;
   const typeContent = <>
@@ -400,7 +401,7 @@ function EmployeePicker({ year, units, onChoose, onClose }: { year: number; unit
   const [orgUnitId, setOrgUnitId] = useState<string>();
   const employees = useQuery({ queryKey: ["leave", "employees", year, search, orgUnitId], queryFn: () => leaveApi.employees({ year, search, orgUnitId, page: 1, pageSize: 20 }) });
   return <Modal className="leave-picker" title={`Chọn nhân sự để lập quỹ phép năm ${year}`} open onCancel={onClose} footer={null} width={860} destroyOnHidden>
-    <section className="leave-filters leave-picker-filters"><Input.Search placeholder="Tìm mã hoặc họ tên" allowClear value={search} onChange={(event) => setSearch(event.target.value)} onSearch={(value) => setSearch(value.trim())} enterButton={<SearchOutlined />} /><Select aria-label="Lọc đơn vị nhân sự" allowClear placeholder="Tất cả đơn vị" value={orgUnitId} onChange={setOrgUnitId} options={units.map((unit) => ({ value: unit.id, label: `${unit.code} — ${unit.name}` }))} /></section>
+    <section className="leave-filters leave-picker-filters"><Input.Search placeholder="Tìm mã hoặc họ tên" allowClear value={search} onChange={(event) => setSearch(event.target.value)} onSearch={(value) => setSearch(value.trim())} enterButton={<SearchOutlined />} /><Select {...unitSearchProps} aria-label="Lọc đơn vị nhân sự" allowClear placeholder="Tất cả đơn vị" value={orgUnitId} onChange={setOrgUnitId} options={units.map((unit) => ({ value: unit.id, label: `${unit.code} — ${unit.name}` }))} /></section>
     {employees.isError ? <Alert type="error" showIcon message="Không tải được danh sách nhân sự" description={errorMessage(employees.error)} /> : <Table<LeaveEmployee> rowKey="id" size="small" loading={employees.isLoading} pagination={false} scroll={{ x: 760 }} dataSource={employees.data?.items ?? []} locale={{ emptyText: <Empty description="Không có nhân sự phù hợp" /> }} columns={[
       { title: "Mã", dataIndex: "code", width: 120 }, { title: "Họ và tên", dataIndex: "fullName" }, { title: "Đơn vị", render: (_, row) => <>{row.orgUnit.name}<small className="table-subtext">{row.orgUnit.code}</small></> }, { title: "Ngày vào làm", dataIndex: "hireDate", width: 125 }, { title: "Thao tác", width: 110, render: (_, row) => <Button type="link" onClick={() => onChoose(row)}>Chọn</Button> },
     ]} />}
@@ -499,7 +500,7 @@ function FundsWorkspace({ canManage }: { canManage: boolean }) {
     <section className="leave-filters leave-fund-filters" aria-label="Bộ lọc quỹ phép">
       <InputNumber aria-label="Năm quỹ phép" value={year} min={1900} max={2200} precision={0} onChange={(value) => resetPage(() => setYear(value ?? thisYear))} />
       <Input.Search placeholder="Tìm mã hoặc họ tên" allowClear value={search} onChange={(event) => setSearch(event.target.value)} onSearch={(value) => resetPage(() => setSearch(value.trim()))} enterButton={<SearchOutlined />} />
-      <Select aria-label="Lọc đơn vị quỹ phép" allowClear placeholder="Tất cả đơn vị" value={orgUnitId} loading={context.isLoading} options={context.data?.units.map((unit) => ({ value: unit.id, label: `${unit.code} — ${unit.name}` }))} onChange={(value) => resetPage(() => setOrgUnitId(value))} />
+      <Select {...unitSearchProps} aria-label="Lọc đơn vị quỹ phép" allowClear placeholder="Tất cả đơn vị" value={orgUnitId} loading={context.isLoading} options={context.data?.units.map((unit) => ({ value: unit.id, label: `${unit.code} — ${unit.name}` }))} onChange={(value) => resetPage(() => setOrgUnitId(value))} />
       <label>Chốt tại ngày<Input type="date" value={asOf} onChange={(event) => resetPage(() => setAsOf(event.target.value || vietnamToday()))} /></label>
     </section>
     {balances.isError ? <Alert type="error" showIcon message="Không tải được danh sách quỹ phép" description={errorMessage(balances.error)} /> : <section className="panel table-panel" role="region" tabIndex={0} aria-label="Danh sách quỹ phép"><Table<LeaveBalanceView> rowKey={(row) => row.id ?? `${row.employee.id}-${row.year}`} loading={balances.isLoading} dataSource={balances.data?.items ?? []} columns={columns} pagination={false} scroll={{ x: 1050 }} locale={{ emptyText: <Empty description="Chưa có quỹ phép trong điều kiện lọc. Chọn nhân sự để lập quỹ khi cần." /> }} /><div className="table-footer"><Text type="secondary">{balances.data ? `Tổng ${balances.data.total} quỹ phép` : ""}</Text><Pagination current={balances.data?.page ?? page} pageSize={balances.data?.pageSize ?? 20} total={balances.data?.total ?? 0} showSizeChanger={false} onChange={setPage} /></div></section>}
