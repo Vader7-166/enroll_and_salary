@@ -45,6 +45,14 @@ export class CopyPreviousDto {
 export class SwapDto { @IsUUID() scheduleId!: string; @IsUUID() newShiftId!: string; @IsString() @Matches(/\S/) @MaxLength(2000) reason!: string; }
 export class SwapDecisionDto { @IsInt() @Min(1) revision!: number; @IsOptional() @IsString() @MaxLength(2000) reason?: string; }
 export class SwapCancelDto { @IsInt() @Min(1) revision!: number; @IsString() @Matches(/\S/) @MaxLength(2000) reason!: string; }
+export class FromPatternDto {
+  @IsUUID() teamOrgUnitId!: string;
+  @IsString() @Matches(/\S/) @MaxLength(160) title!: string;
+  @IsUUID() patternId!: string;
+  @Matches(DATE) dateFrom!: string;
+  @Matches(DATE) dateTo!: string;
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(300) @ValidateNested({ each: true }) @Type(() => GenerateMemberDto) members!: GenerateMemberDto[];
+}
 export class SwapQueryDto { @IsOptional() @IsIn(["PENDING", "APPROVED", "RETURNED", "REJECTED", "CANCELLED"]) status?: string; }
 
 @Controller("shifts")
@@ -54,6 +62,7 @@ export class ShiftRotationController {
   @Get("rotation-patterns") patterns(@Req() r: AuthRequest, @Query() q: PatternQueryDto) { return this.rotation.patterns(r.user, q); }
   @Post("rotation-patterns") createPattern(@Req() r: AuthRequest, @Body() d: PatternDto) { return this.rotation.createPattern(r.user, d, r.ip); }
   @Post("rotation-patterns/:id/versions") addVersion(@Req() r: AuthRequest, @Param("id", new ParseUUIDPipe()) id: string, @Body() d: PatternVersionDto) { return this.rotation.addVersion(r.user, id, d, r.ip); }
+  @Post("plans/from-pattern") fromPattern(@Req() r: AuthRequest, @Body() d: FromPatternDto) { return this.rotation.createFromPattern(r.user, d, r.ip); }
   @Post("plans/copy-previous") copy(@Req() r: AuthRequest, @Body() d: CopyPreviousDto) { return this.rotation.copyPrevious(r.user, d, r.ip); }
   @Post("plans/:id/generate") generate(@Req() r: AuthRequest, @Param("id", new ParseUUIDPipe()) id: string, @Body() d: GenerateDto) { return this.rotation.generate(r.user, id, d, r.ip); }
   @Post("plans/:id/bulk-assign") bulk(@Req() r: AuthRequest, @Param("id", new ParseUUIDPipe()) id: string, @Body() d: BulkAssignDto) { return this.rotation.bulkAssign(r.user, id, d, r.ip); }

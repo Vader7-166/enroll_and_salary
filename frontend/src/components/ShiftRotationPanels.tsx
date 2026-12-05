@@ -1,14 +1,14 @@
 import { PlusOutlined } from "@ant-design/icons";
 import { Alert, Button, Empty, Form, Input, InputNumber, Modal, Radio, Select, Space, Table, Tag, Typography } from "antd";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { errorMessage, ApiError } from "../api/client";
 import type { AuthUser, OrgUnit } from "../api/hrtp";
 import { rotationApi, shiftsApi } from "../api/shifts";
 import type { RotationPattern, Shift, ShiftPlan, ShiftSwap } from "../api/shifts";
 import { unitSearchProps } from "../search";
 
-const { Text } = Typography;
+const { Paragraph, Text } = Typography;
 const SWAP: Record<ShiftSwap["status"], [string, string]> = { PENDING: ["Chờ duyệt", "gold"], APPROVED: ["Đã duyệt", "success"], RETURNED: ["Trả lại", "orange"], REJECTED: ["Từ chối", "red"], CANCELLED: ["Đã hủy", "default"] };
 
 /** Lists every rest/constraint violation returned by the API instead of only the first message. */
@@ -48,7 +48,8 @@ export function RotationPatternsTab({ canManage, units, shifts }: { canManage: b
         </div>
         <Form.List name="sequence">{(fields, { add, remove }) => <div className="tab-stack">
           <Text>Thứ tự trong chu kỳ</Text>
-          {fields.map((field, index) => <Space key={field.key}><Text>Ngày {index + 1}</Text><Form.Item {...field} noStyle><Select style={{ minWidth: 220 }} placeholder="Ngày nghỉ" options={[{ value: "REST", label: "Ngày nghỉ" }, ...shifts.filter(shift => shift.active).map(shift => ({ value: shift.id, label: shift.code + " — " + shift.name }))]} /></Form.Item><Button size="small" onClick={() => remove(field.name)}>Bỏ</Button></Space>)}
+          {fields.length === 7 && <Text type="secondary">Chu kỳ 7 ngày được hiểu là một tuần: Ngày 1 là thứ Hai, Ngày 7 là Chủ nhật.</Text>}
+          {fields.map((field, index) => <Space key={field.key}><Text>Ngày {index + 1}{fields.length === 7 ? " (" + ["T2", "T3", "T4", "T5", "T6", "T7", "CN"][index] + ")" : ""}</Text><Form.Item {...field} noStyle><Select style={{ minWidth: 220 }} placeholder="Ngày nghỉ" options={[{ value: "REST", label: "Ngày nghỉ" }, ...shifts.filter(shift => shift.active).map(shift => ({ value: shift.id, label: shift.code + " — " + shift.name }))]} /></Form.Item><Button size="small" onClick={() => remove(field.name)}>Bỏ</Button></Space>)}
           <Button size="small" onClick={() => add()}>Thêm ngày</Button>
         </div>}</Form.List>
         <Problem error={create.error} />
@@ -90,6 +91,50 @@ export function PlanTools({ plan, shifts, onSaved }: { plan: ShiftPlan; shifts: 
         <Space className="modal-actions"><Button onClick={() => setMode(null)}>Hủy</Button><Button type="primary" htmlType="submit" loading={save.isPending}>Áp dụng vào lịch nháp</Button></Space>
       </Form>
     </Modal>
+  </>;
+}
+
+const WEEKDAYS = ["Chủ nhật", "thứ Hai", "thứ Ba", "thứ Tư", "thứ Năm", "thứ Sáu", "thứ Bảy"];
+export interface PatternPlanValues { patternId: string; dateFrom: string; dateTo: string; startDay?: number; offsetStep?: number; employeeIds: string[] }
+/** Person i starts the cycle at day (startDay + i × offsetStep); the API takes that as a 0-based offset. */
+export const patternMembers = (values: PatternPlanValues) => values.employeeIds.map((employeeId, index) => ({ employeeId, cycleOffset: ((values.startDay ?? 1) - 1 + (values.offsetStep ?? 0) * index) % 62 }));
+
+/** Fields of "Lập lịch phân ca" when the plan is generated from a rotation pattern: a first schedule needs no previous period. */
+export function PatternPlanFields({ unitId, units }: { unitId?: string; units: OrgUnit[] }) {
+  const form = Form.useFormInstance();
+  const dateFrom = Form.useWatch("dateFrom", form) as string | undefined;
+  const patternId = Form.useWatch("patternId", form) as string | undefined;
+  const patterns = useQuery({ queryKey: ["shifts", "patterns"], queryFn: rotationApi.patterns });
+  const people = useQuery({ queryKey: ["shifts", "members", unitId, dateFrom], queryFn: () => shiftsApi.members(unitId!, dateFrom!), enabled: Boolean(unitId && dateFrom) });
+  const byId = new Map(units.map(unit => [unit.id, unit]));
+  const sites = new Set<string>();
+  for (let unit = unitId ? byId.get(unitId) : undefined; unit; unit = unit.parentId ? byId.get(unit.parentId) : undefined) sites.add(unit.id);
+  const usable = (patterns.data?.items ?? []).filter(item => sites.has(item.siteOrgUnitId));
+  const version = usable.find(item => item.id === patternId)?.versions.find(row => (!dateFrom || row.effectiveFrom <= dateFrom) && (!row.effectiveTo || !dateFrom || row.effectiveTo >= dateFrom));
+  const all = people.data?.items ?? [];
+  useEffect(() => { form.setFieldValue("employeeIds", all.map(member => member.id)); }, [people.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dayIndex = dateFrom ? new Date(dateFrom + "T00:00:00Z").getUTCDay() : null;
+  const weekday = dayIndex === null ? null : WEEKDAYS[dayIndex];
+  const weekly = version?.cycleDays === 7;
+  // A 7-day pattern is written Monday first, so the start date takes the position of its weekday; otherwise day 1.
+  useEffect(() => { form.setFieldValue("startDay", weekly && dayIndex !== null ? (dayIndex + 6) % 7 + 1 : 1); }, [patternId, dateFrom, weekly]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <>
+    <Form.Item name="patternId" label="Mẫu xoay ca của cơ sở" rules={[{ required: true, message: "Chọn mẫu xoay ca." }]} extra={unitId && patterns.data && !usable.length ? "Cơ sở này chưa có mẫu xoay ca; quản trị khai báo ở tab Mẫu xoay ca." : undefined}>
+      <Select showSearch optionFilterProp="label" disabled={!unitId} loading={patterns.isLoading} options={usable.map(item => ({ value: item.id, label: (item.versions[0]?.name ?? item.code) + " (" + item.code + ", chu kỳ " + (item.versions[0]?.cycleDays ?? "?") + " ngày)" }))} />
+    </Form.Item>
+    <div className="form-grid">
+      <Form.Item name="dateFrom" label="Từ ngày" rules={[{ required: true, message: "Chọn ngày bắt đầu." }]} extra={weekday ? "Ngày này là " + weekday + "." : undefined}><Input type="date" /></Form.Item>
+      <Form.Item name="dateTo" label="Đến ngày" dependencies={["dateFrom"]} rules={[{ required: true, message: "Chọn ngày kết thúc." }, ({ getFieldValue }) => ({ validator: async (_, value) => { if (value && getFieldValue("dateFrom") && value < getFieldValue("dateFrom")) throw new Error("Đến ngày phải từ ngày bắt đầu trở đi."); } })]}><Input type="date" /></Form.Item>
+    </div>
+    {version && <Paragraph type="secondary">Chu kỳ {version.cycleDays} ngày, nghỉ giữa hai ca ít nhất {version.minRestMinutes / 60} giờ. Lịch sinh ra là lịch nháp; xem lại trước khi gửi duyệt.</Paragraph>}
+    <div className="form-grid">
+      <Form.Item name="startDay" label="Từ ngày ứng với ngày thứ mấy của chu kỳ" extra={weekly ? "Mẫu 7 ngày tính Ngày 1 là thứ Hai, nên đã tự chọn theo thứ của ngày bắt đầu." : "Ngày 1: bắt đầu chu kỳ đúng vào Từ ngày."}><InputNumber min={1} max={version?.cycleDays ?? 62} /></Form.Item>
+      <Form.Item name="offsetStep" label="Lệch chu kỳ giữa hai người liên tiếp (ngày)" extra="0: cả tổ cùng lịch; 2: người sau lệch thêm 2 ngày."><InputNumber min={0} max={61} /></Form.Item>
+    </div>
+    <Form.Item name="employeeIds" label={"Nhân sự hiệu lực tại ngày bắt đầu" + (all.length ? " (" + all.length + " người trong đơn vị)" : "")} rules={[{ required: true, message: "Chọn ít nhất một người." }]}>
+      <Select mode="multiple" showSearch optionFilterProp="label" maxTagCount="responsive" disabled={!unitId || !dateFrom} loading={people.isLoading} options={all.map(member => ({ value: member.id, label: member.code + " — " + member.fullName }))} />
+    </Form.Item>
+    {people.isError && <Alert type="error" showIcon message="Không tải được nhân sự theo ngày" description={errorMessage(people.error)} />}
   </>;
 }
 

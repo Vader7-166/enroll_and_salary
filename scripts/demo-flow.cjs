@@ -542,10 +542,25 @@ function liveCsv() {
   return { file, from, to, liveDays, missing, late, count: punches.length };
 }
 
+/** Mẫu xoay ca của cơ sở (AD khai báo), để TT lập lịch kỳ đầu tiên theo mẫu khi chưa có kỳ trước nào để sao chép. */
+const PATTERNS = [{ code: SITE.prefix + '-A-T2T7', shift: 'A', name: 'Ca A thứ Hai–thứ Bảy, nghỉ Chủ nhật' }, { code: SITE.prefix + '-C-T2T7', shift: 'C', name: 'Ca C thứ Hai–thứ Bảy, nghỉ Chủ nhật' }];
+async function ensurePatterns(ctx) {
+  const shifts = await ensureShifts(ctx.units.COMPANY);
+  const existing = (await call('ad.demo', '/shifts/rotation-patterns')).items;
+  for (const pattern of PATTERNS) {
+    if (existing.some(item => item.code === pattern.code)) continue;
+    // Chu kỳ 7 ngày viết từ thứ Hai; khi sinh lịch, giao diện tự đặt ngày bắt đầu đúng thứ trong tuần.
+    await call('ad.demo', '/shifts/rotation-patterns', { siteOrgUnitId: ctx.units[SITE.code], code: pattern.code, name: pattern.name,
+      sequence: [...Array(6).fill(shifts[pattern.shift].id), null], minRestMinutes: 720, effectiveFrom: PERIOD.from });
+    info('tạo mẫu xoay ca ' + pattern.code);
+  }
+}
+
 async function prepareLive() {
   step('Chuẩn bị phần làm trực tiếp khi demo');
   const ctx = await context();
   await pendingOvertime(ctx);
+  await ensurePatterns(ctx);
   const kit = liveCsv();
   const [nextYear, nextNo] = nextMonth.split('-');
   const nextCode = `GL-CC-${nextYear}-${nextNo}-${SITE.prefix}`;
@@ -553,6 +568,7 @@ async function prepareLive() {
   else {
     info(`file máy chấm công kỳ ${nextCode} (${kit.count} lượt, ${kit.liveDays.length} ngày làm việc ${kit.liveDays[0]} → ${kit.liveDays.at(-1)}): ${kit.file}`);
     info(`  → khi demo: tạo kỳ ${nextCode}; TT bấm Sao chép lịch kỳ trước (${PERIOD.from} → ${PERIOD.to} sang ${kit.from} → ${kit.to}, theo thứ trong tuần), QĐ duyệt, rồi nhập file`);
+    info(`  → nếu được hỏi về kỳ đầu tiên chưa có lịch trước: Lập lịch phân ca → Sinh theo mẫu xoay ca (${PATTERNS.map(p => p.code).join(', ')})`);
     if (kit.missing) info(`  → ngoại lệ cố ý: ${kit.missing.code} quên quẹt ra ngày ${kit.missing.workDate}, ${kit.late.code} đi muộn ${kit.late.minutes} phút ngày ${kit.late.workDate}`);
     info(`  → file chỉ phủ các ca đã kết thúc lúc chạy; demo vào ngày khác thì chạy lại npm run demo:flow sáng hôm đó để sinh lại file`);
   }

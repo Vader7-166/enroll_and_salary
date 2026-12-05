@@ -64,6 +64,25 @@ test('Shift rotation (UAT-23), generation, bulk assignment, copy-previous and po
       assert.equal((await request('/shifts/plans/' + plan.id + '/bulk-assign', qd, { revision: bulk.plan.revision, shiftId: B.id, employeeIds: [people.P1.id], dates: ['2026-11-14'] })).status, 403);
     });
 
+    await t.test('A first schedule is created straight from a pattern: no previous period, no placeholder row', async () => {
+      const weekly = (await ok('/shifts/rotation-patterns', ad, { siteOrgUnitId: bn.id, code: 'BN-A6N1', name: 'Ca 1 sáu ngày, nghỉ một', sequence: [A.id, A.id, A.id, A.id, A.id, A.id, null], minRestMinutes: 720, effectiveFrom: '2026-01-01' })).pattern;
+      const input = { teamOrgUnitId: team.id, title: 'Lịch đầu tiên theo mẫu', patternId: weekly.id, dateFrom: '2026-12-07', dateTo: '2026-12-20', members: [{ employeeId: people.P1.id, cycleOffset: 0 }, { employeeId: people.P2.id, cycleOffset: 0 }] };
+      const created = await ok('/shifts/plans/from-pattern', tt, input);
+      assert.equal(created.plan.status, 'DRAFT');
+      assert.equal(created.generated, 24, '2 people × 12 working days of a 14-day range');
+      const p1 = created.plan.entries.filter(entry => entry.employee.id === people.P1.id).map(entry => entry.workDate);
+      assert.ok(!p1.includes('2026-12-13') && !p1.includes('2026-12-20'), 'day 7 of each cycle (the Sundays here) is rest');
+      assert.equal((await ok('/shifts/plans/' + created.plan.id, tt)).history[0].action, 'GENERATE');
+      assert.equal((await request('/shifts/plans/from-pattern', qd, input)).status, 403, 'QĐ approves plans but does not draft them');
+      const plans = await db.shiftPlan.count();
+      const clash = await request('/shifts/plans/from-pattern', tt, { ...input, patternId: pattern.id, dateFrom: '2026-12-21', dateTo: '2026-12-27' });
+      assert.deepEqual([clash.status, clash.body.code], [409, 'SHIFT_REST_VIOLATION'], 'C then A breaks the rest gap');
+      assert.equal(await db.shiftPlan.count(), plans, 'a refused generation creates no plan');
+      const naPattern = (await ok('/shifts/rotation-patterns', ad, { siteOrgUnitId: na.id, code: 'NA-A1', name: 'Ca 1 Nghệ An', sequence: [A.id, null], minRestMinutes: 720, effectiveFrom: '2026-01-01' })).pattern;
+      const foreign = await request('/shifts/plans/from-pattern', tt, { ...input, patternId: naPattern.id });
+      assert.deepEqual([foreign.status, foreign.body.code], [403, 'PATTERN_OTHER_SITE']);
+    });
+
     await t.test('Copy last period by weekday skips employees who left and lists them', async () => {
       await approved(people.LEAVER, ['2026-11-16', '2026-11-17', '2026-11-18'], A);
       await approved(people.REST, ['2026-11-16', '2026-11-18'], B);

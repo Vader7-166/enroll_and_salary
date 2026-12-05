@@ -275,6 +275,8 @@ phải dùng CSDL mới. Giả lập chấm công (`sim:history`) bỏ qua NM-HD
 tiếp: một đề xuất OT ngày mai đang chờ `qd.hd` duyệt và file máy chấm công `.local/demo-flow/may-cham-cong-NM-HD-*.csv`
 cho kỳ sau, phủ mọi ca (thứ Hai–thứ Bảy) đã kết thúc tính đến lúc chạy. Khi demo, tổ trưởng **Sao chép lịch kỳ trước**
 cho cả kỳ sau rồi nhập file này; chạy lại script sáng hôm demo để file phủ tới hôm đó, nếu không các ngày sau file thành vắng mặt.
+Script cũng tạo hai mẫu xoay ca `HD-A-T2T7`, `HD-C-T2T7` (thứ Hai–thứ Bảy, nghỉ Chủ nhật): kỳ đầu tiên chưa có lịch để sao chép
+thì **Lập lịch phân ca** → **Sinh theo mẫu xoay ca (cả kỳ)**.
 
 `npm run demo:accounts` tạo `tt.bn`, `qd.bn`, `kt.bn`, `kt.all`, `ad.demo` (quyền hiệu lực từ ngày đơn vị bắt đầu) và đặt
 `DEMO_PASSWORD` cho **mọi** tài khoản; mật khẩu vẫn được băm trong CSDL. Mật khẩu mặc định chỉ nằm trong `.env`: không
