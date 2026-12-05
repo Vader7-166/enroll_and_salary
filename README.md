@@ -263,7 +263,17 @@ docker compose up -d --build --wait
 npm run demo:setup              # seed → tài khoản demo + mật khẩu chung → cấu hình lương mẫu → chấm công lịch sử
 # npm run demo:setup -- --from 2026-10-01 --to 2026-10-31   (khoảng ngày ngắn hơn, nhanh hơn)
 # npm run demo:setup -- --skip-history                      (bỏ bước sinh chấm công)
+npm run demo:flow               # cơ sở demo NM-HD (2 tổ, 16 người): chấm công + OT → TT/QĐ chốt → KT khóa → tính lương → phiếu lương
+# npm run demo:flow -- --until attendance                   (dừng sau bước chấm công để bấm tay các bước sau)
+# npm run demo:flow -- --until lock                         (khóa kỳ công, tạo sẵn kỳ lương: KT bấm tính lương khi demo)
 ```
+
+`npm run demo:flow` dựng trọn luồng chấm công → OT → tính lương qua API thật cho cơ sở riêng **NM-HD** (tài khoản
+`tt.hd1`, `tt.hd2`, `qd.hd`, `kt.hd`, mật khẩu chung `DEMO_PASSWORD`). Các bước: `setup`, `attendance`, `confirm`, `lock`,
+`payroll`, `payslip`; chạy lại thì bỏ qua bước đã xong. Kỳ công đã khóa thì không mở lại được, nên muốn bấm tay từ đầu
+phải dùng CSDL mới. Giả lập chấm công (`sim:history`) bỏ qua NM-HD. Sau mọi bước, script còn chuẩn bị phần làm trực
+tiếp: một đề xuất OT ngày mai đang chờ `qd.hd` duyệt và file máy chấm công `.local/demo-flow/may-cham-cong-NM-HD-*.csv`
+cho 3 ngày đầu kỳ sau.
 
 `npm run demo:accounts` tạo `tt.bn`, `qd.bn`, `kt.bn`, `kt.all`, `ad.demo` (quyền hiệu lực từ ngày đơn vị bắt đầu) và đặt
 `DEMO_PASSWORD` cho **mọi** tài khoản; mật khẩu vẫn được băm trong CSDL. Mật khẩu mặc định chỉ nằm trong `.env`: không

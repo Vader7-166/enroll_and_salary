@@ -136,6 +136,7 @@ class Simulator {
         JOIN site s ON s.id = v.site_id
         LEFT JOIN kind k ON k.start_id = a.org_unit_id
        WHERE e.status = 'ACTIVE' AND e.termination_date IS NULL
+         AND s.code <> 'NM-HD' -- cơ sở của npm run demo:flow: tự sinh công và khóa kỳ, giả lập không được ghi vào
        ORDER BY s.code, e.code`);
     this.rosterCache = rows;
     return rows;
