@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { errorMessage } from "../api/client";
 import { authApi, type Account, type AccountAssignment, type AccountContext, type AccountExclusion, type AssignmentInput, type AuthUser, type ExclusionInput, type RoleCode } from "../api/hrtp";
+import { unitSearchProps } from "../search";
 
 const { Paragraph, Text, Title } = Typography;
 
@@ -94,7 +95,7 @@ function GrantFields({ context, form }: { context: AccountContext | undefined; f
       return <div className="form-grid" key={field.key}>
         <Form.Item name={[field.name, "id"]} hidden><Input /></Form.Item>
         <Form.Item name={[field.name, "roleCode"]} label="Vai trò" rules={[{ required: true, message: "Chọn vai trò." }]}><Select ref={preserveRequiredCombobox} disabled={readOnly} options={context?.roles.map((role) => ({ value: role.code, label: `${role.code} — ${role.name}` }))} /></Form.Item>
-        <Form.Item name={[field.name, "scopeOrgUnitId"]} label="Đơn vị / phạm vi" rules={[{ required: true, message: "Chọn đơn vị." }]}><Select ref={preserveRequiredCombobox} disabled={readOnly} showSearch optionFilterProp="label" options={context?.units.map((unit) => ({ value: unit.id, label: `${unit.pathLabel} (${unit.code})` }))} /></Form.Item>
+        <Form.Item name={[field.name, "scopeOrgUnitId"]} label="Đơn vị / phạm vi" rules={[{ required: true, message: "Chọn đơn vị." }]}><Select {...unitSearchProps} ref={preserveRequiredCombobox} disabled={readOnly} options={context?.units.map((unit) => ({ value: unit.id, label: `${unit.pathLabel} (${unit.code})` }))} /></Form.Item>
         <Form.Item name={[field.name, "effectiveFrom"]} label="Từ ngày" rules={[{ required: true, message: "Chọn ngày hiệu lực." }]}><Input disabled={readOnly} type="date" /></Form.Item>
         <Form.Item name={[field.name, "effectiveTo"]} label="Đến ngày"><Input disabled={readOnly} type="date" /></Form.Item>
         <Form.Item label="Thao tác"><Button danger disabled={readOnly} icon={<DeleteOutlined />} onClick={() => remove(field.name)}>Xóa</Button></Form.Item>

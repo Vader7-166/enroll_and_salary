@@ -7,6 +7,7 @@ import { payrollApi } from "../api/payroll";
 import type { ComplianceItem, PayrollPeriodItem, PayrollRunView, SheetEmployee, SheetHistoryItem, SheetView } from "../api/payroll";
 import { TechnicalDetails } from "./TechnicalDetails";
 import { BusinessIllustration } from "./BusinessIllustration";
+import { formatMinutes } from "../format";
 
 const { Title, Text } = Typography;
 const money = (value: string | number) => Number(value).toLocaleString("vi-VN") + " đ";
@@ -27,7 +28,7 @@ function TraceDrawer({ lineId, onClose }: { lineId: string; onClose: () => void 
       {Array.isArray(trace.data.trace.segments) && <Table size="small" rowKey="from" pagination={false} dataSource={trace.data.trace.segments as Array<{ from: string; to: string; rate: string; quantity: string; unit: string; amount: string; reference: string }>} columns={[{ title: "Đoạn", render: (_, row) => `${row.from} → ${row.to}` }, { title: "Mức", dataIndex: "rate", render: money }, { title: "Số lượng", render: (_, row) => `${row.quantity} ${row.unit}` }, { title: "Thành tiền", dataIndex: "amount", render: value => money(Math.round(Number(value))) }, { title: "Nguồn", dataIndex: "reference" }]} />}
       {Array.isArray(trace.data.trace.buckets) && <Table size="small" rowKey={(_, index) => String(index)} pagination={false} dataSource={trace.data.trace.buckets as Array<{ workDate: string; dayType: string; isNight: boolean; hours: string; rate: string; amount: string }>} columns={[{ title: "Ngày công", dataIndex: "workDate" }, { title: "Loại ngày", dataIndex: "dayType" }, { title: "Đêm", dataIndex: "isNight", render: value => value ? "Có" : "Không" }, { title: "Giờ", dataIndex: "hours" }, { title: "Hệ số", dataIndex: "rate", render: value => Number(value) * 100 + "%" }, { title: "Tiền", dataIndex: "amount", render: value => money(Math.round(Number(value))) }]} />}
       {trace.data.attendance.map(day => <Descriptions key={day.workDate} size="small" bordered column={1} title={"Công gốc " + day.workDate} items={[
-        { key: "days", label: "Ca", children: day.days.map(item => `${item.checkInAt ?? "?"} → ${item.checkOutAt ?? "?"} (${item.workedMinutes} phút)`).join("; ") || "—" },
+        { key: "days", label: "Ca", children: day.days.map(item => `${item.checkInAt ?? "?"} → ${item.checkOutAt ?? "?"} (${formatMinutes(item.workedMinutes)} phút)`).join("; ") || "—" },
         { key: "punches", label: "Lượt quẹt", children: day.punches.map(punch => `${new Date(punch.punchedAt).toLocaleString("vi-VN")} ${punch.direction} (${punch.deviceCode})`).join("; ") || "—" },
       ]} />)}
       <Title level={5}>Nguồn đã dùng</Title>

@@ -10,6 +10,7 @@ import { settingsApi } from "../api/hr-next";
 import { payrollApi } from "../api/payroll";
 import type { LegalParameter } from "../api/hr-next";
 import { TechnicalDetails } from "./TechnicalDetails";
+import { unitSearchProps } from "../search";
 
 const { Text, Paragraph } = Typography;
 const TODAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -111,7 +112,7 @@ function ParameterForm({ open, loading, error, items, units, onClose, onSubmit }
     <Form form={form} layout="vertical" requiredMark="optional" disabled={loading} initialValues={{ scopeKey: "GLOBAL", subjectType: "ALL", applicationBasis: "WORK_DATE", holidayStatus: "SIMULATION", holidayDates: [] }} onFinish={submit}>
       <Form.Item name="selection" label="Tham số cần thiết lập" rules={required}><Select ref={preserveRequiredCombobox} showSearch optionFilterProp="label" virtual={false} getPopupContainer={popup} options={options} placeholder="Chọn tên tham số" onChange={() => form.resetFields(["value", "customValue", "unit", "holidayDates", "holidayReference"])} /></Form.Item>
       <div className="form-grid">
-        <Form.Item name="scopeKey" label="Phạm vi áp dụng" rules={required}><Select ref={preserveRequiredCombobox} showSearch optionFilterProp="label" virtual={false} getPopupContainer={popup} options={scopes} /></Form.Item>
+        <Form.Item name="scopeKey" label="Phạm vi áp dụng" rules={required}><Select {...unitSearchProps} ref={preserveRequiredCombobox} virtual={false} getPopupContainer={popup} options={scopes} /></Form.Item>
         <Form.Item name="subjectType" label="Đối tượng áp dụng" rules={required}><Select ref={preserveRequiredCombobox} virtual={false} getPopupContainer={popup} options={[{ value: "ALL", label: "Tất cả đối tượng" }, { value: "CUSTOM", label: "Nhóm đối tượng khác (nâng cao)" }]} /></Form.Item>
         {subject === "CUSTOM" && <Form.Item name="customSubject" label="Mã nhóm đối tượng" rules={[...required, { pattern: /^[A-Z][A-Z0-9_]{1,63}$/, message: "Dùng chữ hoa, chữ số hoặc dấu gạch dưới; bắt đầu bằng chữ." }]}><Input /></Form.Item>}
         <Form.Item name="applicationBasis" label="Xác định hiệu lực theo" rules={required}><Select ref={preserveRequiredCombobox} virtual={false} getPopupContainer={popup} options={Object.entries(basisLabels).map(([value, label]) => ({ value, label }))} /></Form.Item>

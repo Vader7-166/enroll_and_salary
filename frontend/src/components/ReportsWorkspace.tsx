@@ -8,6 +8,7 @@ import { organizationApi } from "../api/hrtp";
 import { payrollInputsApi } from "../api/payroll-inputs";
 import { reportsApi } from "../api/reports";
 import type { ReportCatalogItem, ReportParams, ReportRun } from "../api/reports";
+import { unitSearchProps } from "../search";
 
 const { Title, Text } = Typography;
 const GROUPS: Record<string, string> = { "10.1": "Công & OT", "10.2": "Nhân sự", "10.3": "Lương", "10.4": "BH, thuế & lao động", LABOR: "Sổ quản lý lao động" };
@@ -24,7 +25,7 @@ function Params({ report, params, onChange }: { report: ReportCatalogItem; param
     {has("month") && <Input type="month" value={params.month} onChange={event => onChange({ ...params, month: event.target.value })} />}
     {has("year") && <Input style={{ width: 110 }} placeholder="Năm" value={params.year} onChange={event => onChange({ ...params, year: event.target.value })} />}
     {has("dateRange") && <><Input type="date" value={params.dateFrom} onChange={event => onChange({ ...params, dateFrom: event.target.value })} /><Input type="date" value={params.dateTo} onChange={event => onChange({ ...params, dateTo: event.target.value })} /></>}
-    {has("orgUnitId") && <Select allowClear showSearch optionFilterProp="label" style={{ minWidth: 240 }} placeholder="Đơn vị (mặc định: toàn phạm vi)" value={params.orgUnitId} onChange={orgUnitId => onChange({ ...params, orgUnitId })} options={context.data?.units.map(unit => ({ value: unit.id, label: unit.pathLabel }))} />}
+    {has("orgUnitId") && <Select {...unitSearchProps} allowClear style={{ minWidth: 240 }} placeholder="Đơn vị (mặc định: toàn phạm vi)" value={params.orgUnitId} onChange={orgUnitId => onChange({ ...params, orgUnitId })} options={context.data?.units.map(unit => ({ value: unit.id, label: unit.pathLabel }))} />}
   </Space>;
 }
 

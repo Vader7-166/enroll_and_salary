@@ -45,6 +45,7 @@ import { LegalParametersPanel } from "./LegalParametersPanel";
 import { PayrollProfileTab } from "./PayrollProfileTab";
 import { SalaryDecisionsTab } from "./SalaryDecisionsTab";
 import { TechnicalDetails } from "./TechnicalDetails";
+import { unitSearchProps } from "../search";
 
 const { Title, Paragraph, Text } = Typography;
 const TODAY = new Intl.DateTimeFormat("en-CA", {
@@ -287,7 +288,7 @@ function TransferEmployee({ open, employeeId, onClose }: { open: boolean; employ
   });
   return <Modal title="Điều chuyển nhân sự" open={open} onCancel={onClose} footer={null} destroyOnHidden afterClose={() => form.resetFields()}>
     <Form form={form} layout="vertical" requiredMark="optional" disabled={mutation.isPending} onFinish={(values) => mutation.mutate({ employeeId, payload: { ...values, decisionNumber: values.decisionNumber.trim(), reason: values.reason.trim() } })}>
-      <Form.Item name="toOrgUnitId" label="Đơn vị nhận" rules={[{ required: true, message: "Chọn đơn vị nhận." }]}><Select loading={context.isLoading} options={context.data?.units.map((unit) => ({ value: unit.id, label: unit.pathLabel }))} /></Form.Item>
+      <Form.Item name="toOrgUnitId" label="Đơn vị nhận" rules={[{ required: true, message: "Chọn đơn vị nhận." }]}><Select {...unitSearchProps} loading={context.isLoading} options={context.data?.units.map((unit) => ({ value: unit.id, label: unit.pathLabel }))} /></Form.Item>
       <div className="form-grid"><DateField name="effectiveFrom" label="Ngày hiệu lực" /><DateField name="decisionDate" label="Ngày quyết định" /></div>
       <Form.Item name="decisionNumber" label="Số quyết định" rules={[{ required: true, whitespace: true, message: "Nhập số quyết định." }]}><Input /></Form.Item>
       <Form.Item name="reason" label="Lý do" rules={[{ required: true, whitespace: true, message: "Nhập lý do điều chuyển." }]}><Input.TextArea rows={3} /></Form.Item>
@@ -325,7 +326,7 @@ function PolicyForm({ open, loading, onClose, onSubmit }: { open: boolean; loadi
   const [form] = Form.useForm(); const context = useQuery({ queryKey: ["organization-context"], queryFn: organizationApi.context, enabled: open });
   return <Modal title="Thêm phiên bản chính sách chốt công" open={open} onCancel={onClose} footer={null} destroyOnHidden afterClose={() => form.resetFields()}>
     <Form form={form} layout="vertical" requiredMark="optional" disabled={loading} initialValues={{ policyKey: "CUTOFF_DAY", status: "SIMULATION" }} onFinish={(values) => onSubmit({ ...values, policyKey: "CUTOFF_DAY", decisionReference: values.decisionReference.trim(), ...(values.effectiveTo ? { effectiveTo: values.effectiveTo } : {}) })}>
-      <Form.Item name="orgUnitId" label="Đơn vị" rules={[{ required: true, message: "Chọn đơn vị." }]}><Select loading={context.isLoading} options={siteUnits(context.data?.units).map((unit) => ({ value: unit.id, label: unit.pathLabel }))} /></Form.Item><div className="form-grid"><Form.Item name="value" label="Ngày chốt" rules={[{ required: true, message: "Nhập ngày chốt." }]}><InputNumber min={1} max={31} precision={0} className="full-width" /></Form.Item><Form.Item name="status" label="Trạng thái" rules={[{ required: true }]}><Select options={[{ value: "SIMULATION", label: "Mô phỏng" }, { value: "BUSINESS_CONFIRMED", label: "Đã xác nhận nghiệp vụ" }]} /></Form.Item><DateField name="effectiveFrom" label="Hiệu lực từ" /><DateField name="effectiveTo" label="Hiệu lực đến" required={false} /></div><Form.Item name="decisionReference" label="Tham chiếu quyết định" rules={[{ required: true, whitespace: true, message: "Nhập tham chiếu quyết định." }]}><Input /></Form.Item><Space className="modal-actions"><Button onClick={onClose}>Hủy</Button><Button type="primary" htmlType="submit" loading={loading}>Tạo phiên bản</Button></Space></Form>
+      <Form.Item name="orgUnitId" label="Đơn vị" rules={[{ required: true, message: "Chọn đơn vị." }]}><Select {...unitSearchProps} loading={context.isLoading} options={siteUnits(context.data?.units).map((unit) => ({ value: unit.id, label: unit.pathLabel }))} /></Form.Item><div className="form-grid"><Form.Item name="value" label="Ngày chốt" rules={[{ required: true, message: "Nhập ngày chốt." }]}><InputNumber min={1} max={31} precision={0} className="full-width" /></Form.Item><Form.Item name="status" label="Trạng thái" rules={[{ required: true }]}><Select options={[{ value: "SIMULATION", label: "Mô phỏng" }, { value: "BUSINESS_CONFIRMED", label: "Đã xác nhận nghiệp vụ" }]} /></Form.Item><DateField name="effectiveFrom" label="Hiệu lực từ" /><DateField name="effectiveTo" label="Hiệu lực đến" required={false} /></div><Form.Item name="decisionReference" label="Tham chiếu quyết định" rules={[{ required: true, whitespace: true, message: "Nhập tham chiếu quyết định." }]}><Input /></Form.Item><Space className="modal-actions"><Button onClick={onClose}>Hủy</Button><Button type="primary" htmlType="submit" loading={loading}>Tạo phiên bản</Button></Space></Form>
   </Modal>;
 }
 
@@ -355,7 +356,7 @@ function PeriodPreview({ onPreview, data, loading, error, isError }: { onPreview
   return <section className="panel preview-panel">
     <Form name="period-preview" form={form} layout="vertical" requiredMark="optional" className="preview-form" onFinish={onPreview}>
       <Form.Item name="scopeOrgUnitId" label="Đơn vị áp dụng" rules={[{ required: true, message: "Chọn đơn vị." }]}>
-        <Select loading={context.isLoading} options={siteUnits(context.data?.units).map((unit) => ({ value: unit.id, label: unit.pathLabel }))} />
+        <Select {...unitSearchProps} loading={context.isLoading} options={siteUnits(context.data?.units).map((unit) => ({ value: unit.id, label: unit.pathLabel }))} />
       </Form.Item>
       <Form.Item name="month" label="Tháng" rules={[{ required: true, pattern: /^\d{4}-(0[1-9]|1[0-2])$/, message: "Chọn tháng hợp lệ." }]}>
         <Input type="month" />
@@ -380,7 +381,7 @@ function CreatePeriod({ open, onClose }: { open: boolean; onClose: () => void })
     })}>
       <Form.Item name="code" label="Mã kỳ" rules={[{ required: true, whitespace: true, message: "Nhập mã kỳ." }]}><Input /></Form.Item>
       <Form.Item name="scopeOrgUnitId" label="Đơn vị áp dụng" rules={[{ required: true, message: "Chọn đơn vị." }]}>
-        <Select loading={context.isLoading} options={siteUnits(context.data?.units).map((unit) => ({ value: unit.id, label: unit.pathLabel }))} />
+        <Select {...unitSearchProps} loading={context.isLoading} options={siteUnits(context.data?.units).map((unit) => ({ value: unit.id, label: unit.pathLabel }))} />
       </Form.Item>
       <Form.Item name="month" label="Tháng" rules={[{ required: true, pattern: /^\d{4}-(0[1-9]|1[0-2])$/, message: "Chọn tháng hợp lệ." }]}><Input type="month" /></Form.Item>
       <Paragraph type="secondary">Để trống cả hai ngày để dùng khoảng công dự kiến theo chính sách.</Paragraph>

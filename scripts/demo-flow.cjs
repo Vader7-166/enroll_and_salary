@@ -504,41 +504,74 @@ async function payslip() {
 // =====================================================================================================================
 // Phần để bấm trực tiếp khi demo: chạy sau mọi bước, kể cả khi đã chạy hết luồng.
 //  - đề xuất OT ngày mai đang chờ Quản đốc duyệt;
-//  - file máy chấm công 3 ngày làm việc đầu của kỳ công sau (cố ý thiếu 1 lượt quẹt ra và 1 lượt đi muộn);
+//  - file máy chấm công của kỳ công sau: mọi ca (thứ Hai–thứ Bảy) đã kết thúc tính đến lúc chạy, để TT sao chép lịch
+//    cả kỳ mà không ngày nào thành vắng mặt; cố ý thiếu 1 lượt quẹt ra và 1 lượt đi muộn;
 //  - khi dừng ở --until lock: tạo sẵn kỳ lương và CCCD mô phỏng, để Kế toán bấm Tính lương ngay trên giao diện.
 function liveCsv() {
-  const liveDays = [];
-  for (let d = nextMonth + '-01'; liveDays.length < 3; d = addDays(d, 1)) if (weekday(d) !== 0) liveDays.push(d);
+  // Lịch kỳ sau là bản sao lịch kỳ này theo thứ trong tuần (nghỉ Chủ nhật), nên file phủ đúng các ngày đó.
+  const from = addDays(PERIOD.to, 1), to = nextMonth + '-25', now = Date.now();
+  const teamShift = code => SHIFTS[TEAMS.find(t => t.code === code).shift];
+  const ended = (shift, d) => at(shift.crossesMidnight ? addDays(d, 1) : d, shift.endTime).getTime() < now;
+  const allEnded = d => TEAMS.every(t => ended(SHIFTS[t.shift], d));
+  const scheduled = []; for (let d = from; d <= to; d = addDays(d, 1)) if (weekday(d) !== 0) scheduled.push(d);
+  const liveDays = scheduled.filter(d => TEAMS.some(t => ended(SHIFTS[t.shift], d)));
+  if (!liveDays.length) return null;
+  // Ngoại lệ cố ý rơi vào ngày làm việc thứ hai của tháng sau (02/12 với kỳ 12); chưa tới thì lấy ngày gần nhất đã xong.
+  const monthDays = scheduled.filter(d => d.startsWith(nextMonth));
+  const exceptionDay = monthDays[1] && allEnded(monthDays[1]) ? monthDays[1] : liveDays.filter(allEnded).at(-1);
   const t1 = PEOPLE.filter(p => p.team === TEAMS[0].code), t2 = PEOPLE.filter(p => p.team === TEAMS[1].code);
-  const missing = { code: t1[3].code, workDate: liveDays[1] };
-  const late = { code: t2[5].code, workDate: liveDays[1], minutes: 11 };
+  const missing = exceptionDay && { code: t1[3].code, workDate: exceptionDay };
+  const late = exceptionDay && { code: t2[5].code, workDate: exceptionDay, minutes: 11 };
   const punches = [];
   for (const p of PEOPLE) {
-    const shift = SHIFTS[TEAMS.find(t => t.code === p.team).shift], r = rng(p.code + '|live|' + nextMonth);
-    const earlyIn = Math.round(between(r, 6, 17) * 60) * 1000, lateOut = Math.round(between(r, 1, 8) * 60) * 1000;
+    const shift = teamShift(p.team);
     for (const d of liveDays) {
+      if (!ended(shift, d)) continue;
+      const r = rng(p.code + '|live|' + d);
+      const earlyIn = Math.round(between(r, 6, 17) * 60) * 1000, lateOut = Math.round(between(r, 1, 8) * 60) * 1000;
       const start = at(d, shift.startTime).getTime(), end = at(shift.crossesMidnight ? addDays(d, 1) : d, shift.endTime).getTime();
-      const isLate = late.code === p.code && late.workDate === d;
+      const isLate = late && late.code === p.code && late.workDate === d;
       punches.push({ code: p.code, at: isLate ? start + late.minutes * 60000 + 20000 : start - earlyIn, dir: 'IN' });
-      if (!(missing.code === p.code && missing.workDate === d)) punches.push({ code: p.code, at: end + lateOut, dir: 'OUT' });
+      if (!(missing && missing.code === p.code && missing.workDate === d)) punches.push({ code: p.code, at: end + lateOut, dir: 'OUT' });
     }
   }
   punches.sort((a, b) => a.at - b.at || a.code.localeCompare(b.code));
   const dir = resolve(root, '.local/demo-flow'); mkdirSync(dir, { recursive: true });
-  const file = resolve(dir, `may-cham-cong-${SITE.code}-${liveDays[0]}_${liveDays[2].slice(8)}.csv`);
+  const file = resolve(dir, `may-cham-cong-${SITE.code}-${liveDays[0]}_${liveDays.at(-1)}.csv`);
   writeFileSync(file, punches.map(p => [p.code, vnDate(p.at), vnTime(p.at), 'HD-MAY01', p.dir].join(',')).join('\n') + '\n');
-  return { file, liveDays, missing, late, count: punches.length };
+  return { file, from, to, liveDays, missing, late, count: punches.length };
+}
+
+/** Mẫu xoay ca của cơ sở (AD khai báo), để TT lập lịch kỳ đầu tiên theo mẫu khi chưa có kỳ trước nào để sao chép. */
+const PATTERNS = [{ code: SITE.prefix + '-A-T2T7', shift: 'A', name: 'Ca A thứ Hai–thứ Bảy, nghỉ Chủ nhật' }, { code: SITE.prefix + '-C-T2T7', shift: 'C', name: 'Ca C thứ Hai–thứ Bảy, nghỉ Chủ nhật' }];
+async function ensurePatterns(ctx) {
+  const shifts = await ensureShifts(ctx.units.COMPANY);
+  const existing = (await call('ad.demo', '/shifts/rotation-patterns')).items;
+  for (const pattern of PATTERNS) {
+    if (existing.some(item => item.code === pattern.code)) continue;
+    // Chu kỳ 7 ngày viết từ thứ Hai; khi sinh lịch, giao diện tự đặt ngày bắt đầu đúng thứ trong tuần.
+    await call('ad.demo', '/shifts/rotation-patterns', { siteOrgUnitId: ctx.units[SITE.code], code: pattern.code, name: pattern.name,
+      sequence: [...Array(6).fill(shifts[pattern.shift].id), null], minRestMinutes: 720, effectiveFrom: PERIOD.from });
+    info('tạo mẫu xoay ca ' + pattern.code);
+  }
 }
 
 async function prepareLive() {
   step('Chuẩn bị phần làm trực tiếp khi demo');
   const ctx = await context();
   await pendingOvertime(ctx);
+  await ensurePatterns(ctx);
   const kit = liveCsv();
   const [nextYear, nextNo] = nextMonth.split('-');
-  info(`file máy chấm công cho kỳ sau (${kit.count} lượt, ngày ${kit.liveDays.join(', ')}): ${kit.file}`);
-  info(`  → khi demo: tạo kỳ GL-CC-${nextYear}-${nextNo}-${SITE.prefix}, TT lập lịch ca A/C cho 3 ngày đó, QĐ duyệt, rồi nhập file; ${kit.missing.code} quên quẹt ra ngày ${kit.missing.workDate}, ${kit.late.code} đi muộn ${kit.late.minutes} phút ngày ${kit.late.workDate}`);
-  if (kit.liveDays[2] >= vnToday()) info(`  ! ngày ${kit.liveDays[2]} chưa qua: chỉ nhập file này từ ngày ${addDays(kit.liveDays[2], 1)}`);
+  const nextCode = `GL-CC-${nextYear}-${nextNo}-${SITE.prefix}`;
+  if (!kit) info(`chưa có ca nào của kỳ ${nextCode} kết thúc — chạy lại lệnh này sau ca đầu tiên để sinh file máy chấm công`);
+  else {
+    info(`file máy chấm công kỳ ${nextCode} (${kit.count} lượt, ${kit.liveDays.length} ngày làm việc ${kit.liveDays[0]} → ${kit.liveDays.at(-1)}): ${kit.file}`);
+    info(`  → khi demo: tạo kỳ ${nextCode}; TT bấm Sao chép lịch kỳ trước (${PERIOD.from} → ${PERIOD.to} sang ${kit.from} → ${kit.to}, theo thứ trong tuần), QĐ duyệt, rồi nhập file`);
+    info(`  → nếu được hỏi về kỳ đầu tiên chưa có lịch trước: Lập lịch phân ca → Sinh theo mẫu xoay ca (${PATTERNS.map(p => p.code).join(', ')})`);
+    if (kit.missing) info(`  → ngoại lệ cố ý: ${kit.missing.code} quên quẹt ra ngày ${kit.missing.workDate}, ${kit.late.code} đi muộn ${kit.late.minutes} phút ngày ${kit.late.workDate}`);
+    info(`  → file chỉ phủ các ca đã kết thúc lúc chạy; demo vào ngày khác thì chạy lại npm run demo:flow sáng hôm đó để sinh lại file`);
+  }
   if (until === 'lock' && ctx.period?.status === 'LOCKED') {
     const period = await ensurePayrollPeriod(ctx);
     await ensureIdentities(ctx);

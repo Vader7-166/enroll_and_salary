@@ -9,6 +9,7 @@ import type { AuthUser } from "../api/hrtp";
 import { salaryComponentsApi } from "../api/salary-components";
 import type { CreateSalaryComponentInput, SalaryComponent, SalaryComponentContext, SalaryComponentFilter, SalaryComponentInput, SalaryComponentType, SalaryComponentVersion, SalaryTaxClassification } from "../api/salary-components";
 import { TechnicalDetails } from "./TechnicalDetails";
+import { unitSearchProps } from "../search";
 
 const { Title, Paragraph, Text } = Typography;
 const required = [{ required: true, whitespace: true, message: "Nhập thông tin bắt buộc." }];
@@ -92,7 +93,7 @@ function ComponentEditor({ item, context, onClose, onSaved }: EditorProps) {
     {mutation.isError && <Alert type="error" showIcon message={conflicted ? "Chưa lưu — cần tải lại danh mục" : "Chưa lưu cấu phần"} description={errorMessage(mutation.error)} action={conflicted ? <Button onClick={() => { modal.confirm({ title: "Đóng biểu mẫu và tải danh mục mới?", content: "Thông tin chưa lưu sẽ không được gửi lại tự động.", okText: "Đóng và tải lại", cancelText: "Giữ biểu mẫu", onOk: onClose }); }}>Tải danh mục mới</Button> : undefined} />}
     <Form name="salary-component-editor" form={form} layout="vertical" onFinish={values => mutation.mutate(values)} disabled={mutation.isPending} initialValues={latest ? { ...latest, effectiveFrom: minimumDate, effectiveTo: undefined, decisionReference: "", reason: "", orgUnitId: item?.orgUnitId, code: item?.code } : { orgUnitId: context.managementUnits[0]?.id, componentType: "EARNING", active: true, isInsurable: false, taxClassification: "TAXABLE", isOtBase: false, isProrated: false, displayOrder: 0, status: "SIMULATION", effectiveFrom: context.asOf }}>
       {item ? <Paragraph className="salary-component-scope"><strong>{item.orgUnitName}</strong> · Mã {item.code} · Phiên bản danh mục {item.revision}</Paragraph> : <div className="salary-component-form-grid">
-        <Form.Item name="orgUnitId" label="Đơn vị áp dụng" rules={[{ required: true, message: "Chọn công ty hoặc cơ sở." }]}><Select ref={preserveRequiredCombobox} options={context.managementUnits.map(unit => ({ value: unit.id, label: `${unit.code} · ${unit.name}` }))} /></Form.Item>
+        <Form.Item name="orgUnitId" label="Đơn vị áp dụng" rules={[{ required: true, message: "Chọn công ty hoặc cơ sở." }]}><Select {...unitSearchProps} ref={preserveRequiredCombobox} options={context.managementUnits.map(unit => ({ value: unit.id, label: `${unit.code} · ${unit.name}` }))} /></Form.Item>
         <Form.Item name="code" label="Mã cấu phần" extra="2–32 ký tự: chữ hoa, số, dấu gạch dưới. Không đổi sau khi tạo." rules={[...required, { pattern: /^[A-Z][A-Z0-9_]{1,31}$/, message: "Mã bắt đầu bằng chữ hoa; dùng chữ hoa, số hoặc dấu gạch dưới." }]}><Input maxLength={32} /></Form.Item>
       </div>}
       <Form.Item name="name" label="Tên cấu phần" rules={required}><Input maxLength={150} /></Form.Item>
@@ -149,7 +150,7 @@ export function SalaryComponentsWorkspace({ user }: { user: AuthUser }) {
     {saved && <Alert type="success" showIcon closable onClose={() => setSaved(undefined)} message={`Đã lưu cấu phần ${saved}`} />}
     {context.isError ? <Alert type="error" showIcon message="Không thể tải phạm vi" description={errorMessage(context.error)} action={<Button onClick={() => void context.refetch()}>Tải lại</Button>} /> : context.isPending ? <Skeleton active /> : <>
       <Form name="salary-component-filter" form={filterForm} layout="vertical" className="salary-component-filters" onFinish={values => { setSaved(undefined); setFilter({ ...values, search: values.search?.trim() }); }} initialValues={{ asOf: context.data.asOf }}>
-        <Form.Item name="orgUnitId" label="Đơn vị áp dụng"><Select allowClear placeholder="Tất cả đơn vị được xem" options={context.data.units.map(unit => ({ value: unit.id, label: `${unit.code} · ${unit.name}${context.data.managementUnits.some(managed => managed.id === unit.id) ? "" : " · Chỉ đọc"}` }))} /></Form.Item>
+        <Form.Item name="orgUnitId" label="Đơn vị áp dụng"><Select {...unitSearchProps} allowClear placeholder="Tất cả đơn vị được xem" options={context.data.units.map(unit => ({ value: unit.id, label: `${unit.code} · ${unit.name}${context.data.managementUnits.some(managed => managed.id === unit.id) ? "" : " · Chỉ đọc"}` }))} /></Form.Item>
         <Form.Item name="asOf" label="Ngày xem hiệu lực" rules={required}><Input type="date" min="1900-01-01" max="9999-12-31" /></Form.Item>
         <Form.Item name="search" label="Mã hoặc tên cấu phần"><Input allowClear maxLength={150} placeholder="Tìm trong danh mục và lịch sử" /></Form.Item>
         <Form.Item label="Thao tác"><Space wrap><Button htmlType="submit" icon={<SearchOutlined />}>Áp dụng</Button><Button icon={<ReloadOutlined />} onClick={refresh} aria-label="Tải lại danh mục" /></Space></Form.Item>

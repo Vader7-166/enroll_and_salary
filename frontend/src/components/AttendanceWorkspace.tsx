@@ -18,6 +18,8 @@ import { AttendancePeriodLockPanel } from "./AttendancePeriodLockPanel";
 import type { AttendancePeriod, AttendanceProfile, Batch, DailyRow, ImportMapping, RawPunchState, RawRow } from "../api/attendance";
 import { TechnicalDetails } from "./TechnicalDetails";
 import { BusinessIllustration } from "./BusinessIllustration";
+import { formatMinutes, roundMinutes } from "../format";
+import { unitSearchProps } from "../search";
 const { Title, Text, Paragraph } = Typography;
 const PAGE_SIZE = 20;
 const STANDARD_MAPPING: ImportMapping = {
@@ -29,7 +31,6 @@ const rawStateLabels: Record<RawPunchState, string> = { PROCESSED: "Đã xử l�
 const directionLabels = { IN: "Vào", OUT: "Ra", AUTO: "Tự xác định" };
 const dateTimeFormatter = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "medium", timeZone: "Asia/Ho_Chi_Minh" });
 const shortTimeFormatter = new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Ho_Chi_Minh" });
-const minuteFormatter = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 function TableBody(props: HTMLAttributes<HTMLTableSectionElement>) {
   return <tbody {...props} tabIndex={0} aria-label="Dữ liệu chấm công" />;
 }
@@ -49,8 +50,9 @@ function shortVietnamTime(value: string | null | undefined): string {
 }
 
 function minutes(value: number): string {
-  const hours = Math.floor(value / 60);
-  return `${hours}g ${minuteFormatter.format(value % 60)}p`;
+  const rounded = roundMinutes(value);
+  const hours = Math.floor(rounded / 60);
+  return `${hours}g ${formatMinutes(roundMinutes(rounded - hours * 60))}p`;
 }
 
 
@@ -245,9 +247,9 @@ export function AttendanceWorkspace({ user }: { user: AuthUser }) {
   return <section className="attendance-workspace" aria-labelledby="attendance-title">
     <div className="page-heading page-heading-illustrated"><div><p className="eyebrow">THEO DÕI THỜI GIAN</p><Title id="attendance-title" level={1}>Chấm công</Title></div><BusinessIllustration kind="attendance" className="business-art-header" /></div>
     <section className="filter-panel attendance-filters" aria-label="Phạm vi và bộ lọc chấm công">
-      <div><Text strong>Địa điểm</Text><Select aria-label="Địa điểm" value={siteId} onChange={chooseSite} placeholder="Chọn địa điểm" options={context.data.sites.map(site => ({ value: site.id, label: `${site.code} · ${site.name}` }))} /></div>
+      <div><Text strong>Địa điểm</Text><Select {...unitSearchProps} aria-label="Địa điểm" value={siteId} onChange={chooseSite} placeholder="Chọn địa điểm" options={context.data.sites.map(site => ({ value: site.id, label: `${site.code} · ${site.name}` }))} /></div>
       <div><Text strong>Kỳ tham chiếu</Text><Select aria-label="Kỳ tham chiếu" value={periodId} onChange={choosePeriod} disabled={!siteId} placeholder="Chọn kỳ công" options={sitePeriods.map(period => ({ value: period.id, label: period.code }))} /></div>
-      {tab !== "workshop-closure" && tab !== "period-lock" && <><div><Text strong>Đơn vị</Text><Select aria-label="Đơn vị" value={orgUnitId} disabled={!siteId} onChange={value => { setOrgUnitId(value); setBoardPage(1); }} allowClear placeholder="Tất cả đơn vị" options={context.data.units.filter(unit => unit.siteId === siteId).map(unit => ({ value: unit.id, label: `${unit.code} · ${unit.name}` }))} /></div>
+      {tab !== "workshop-closure" && tab !== "period-lock" && <><div><Text strong>Đơn vị</Text><Select {...unitSearchProps} aria-label="Đơn vị" value={orgUnitId} disabled={!siteId} onChange={value => { setOrgUnitId(value); setBoardPage(1); }} allowClear placeholder="Tất cả đơn vị" options={context.data.units.filter(unit => unit.siteId === siteId).map(unit => ({ value: unit.id, label: `${unit.code} · ${unit.name}` }))} /></div>
       <div><Text strong>Tìm nhân viên</Text><Input aria-label="Tìm nhân viên" value={search} onChange={event => { setSearch(event.target.value); setBoardPage(1); }} placeholder="Mã hoặc họ tên" /></div></>}
     </section>
     {!siteId || !periodId ? <Alert type="info" showIcon message="Chọn địa điểm và kỳ tham chiếu để xem bảng công." /> : <>

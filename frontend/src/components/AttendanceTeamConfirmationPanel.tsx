@@ -8,6 +8,8 @@ import { ApiError, errorMessage } from "../api/client";
 import { attendanceConfirmationsApi } from "../api/attendance-confirmations";
 import type { SourceCoverageInput, TeamConfirmationCorrection, TeamConfirmationDay, TeamConfirmationIssue, TeamConfirmationOvertime, TeamConfirmationReview } from "../api/attendance-confirmations";
 import { TechnicalDetails } from "./TechnicalDetails";
+import { formatMinutes } from "../format";
+import { unitSearchProps } from "../search";
 
 const { Text, Title } = Typography;
 const { TextArea } = Input;
@@ -66,7 +68,7 @@ function vietnamTime(value: string | null | undefined): string {
 }
 
 function minutes(value: number): string {
-  return `${value.toLocaleString("vi-VN")} phút`;
+  return `${formatMinutes(value)} phút`;
 }
 
 function vietnamLocalOffset(value: string): string | undefined {
@@ -311,7 +313,7 @@ export function AttendanceTeamConfirmationPanel({ user, periodId, onNavigate }: 
     </div>
     <div className="team-confirmation-picker">
       <label htmlFor="team-confirmation-team">Tổ trong phạm vi</label>
-      <Select id="team-confirmation-team" aria-label="Tổ trong phạm vi" virtual={false} getPopupContainer={trigger => trigger.parentElement!} loading={teams.isLoading} value={teamId} onChange={setTeamId} placeholder="Chọn tổ để rà soát" options={teams.data?.items.map(team => ({ value: team.id, label: `${team.code} · ${team.name}` }))} notFoundContent={teams.isError ? "Không tải được danh sách tổ" : undefined} />
+      <Select {...unitSearchProps} id="team-confirmation-team" aria-label="Tổ trong phạm vi" virtual={false} getPopupContainer={trigger => trigger.parentElement!} loading={teams.isLoading} value={teamId} onChange={setTeamId} placeholder="Chọn tổ để rà soát" options={teams.data?.items.map(team => ({ value: team.id, label: `${team.code} · ${team.name}` }))} notFoundContent={teams.isError ? "Không tải được danh sách tổ" : undefined} />
     </div>
     {teams.isError && <Alert type="error" showIcon message="Không tải được tổ trong phạm vi" description={errorMessage(teams.error)} />}
     {!teams.isLoading && !teams.isError && teams.data?.items.length === 0 && <Empty description="Không có tổ nào trong phạm vi của bạn ở kỳ này." />}

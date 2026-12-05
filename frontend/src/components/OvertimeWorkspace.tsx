@@ -8,6 +8,7 @@ import { errorMessage } from "../api/client";
 import { overtimeApi } from "../api/overtime";
 import { OvertimePayPanel } from "./OvertimePayPanel";
 import type { OvertimeAction, OvertimeFilters, OvertimeHistory, OvertimeInput, OvertimeSnapshot, OvertimeStatus } from "../api/overtime";
+import { unitSearchProps } from "../search";
 
 const { Title, Paragraph, Text } = Typography;
 const required = [{ required: true, message: "Trường này là bắt buộc." }];
@@ -118,7 +119,7 @@ function RequestEditor({ request, onClose }: { request: OvertimeSnapshot | null;
       onFinish={(values) => mutation.mutate(values)}
     >
       <div className="form-grid overtime-form-grid">
-        <Form.Item name="teamOrgUnitId" label="Đơn vị / tổ" rules={required}><Select loading={context.isLoading} options={context.data?.units.map((unit) => ({ value: unit.id, label: `${unit.code} — ${unit.name}` }))} /></Form.Item>
+        <Form.Item name="teamOrgUnitId" label="Đơn vị / tổ" rules={required}><Select {...unitSearchProps} loading={context.isLoading} options={context.data?.units.map((unit) => ({ value: unit.id, label: `${unit.code} — ${unit.name}` }))} /></Form.Item>
         <Form.Item name="workDate" label="Ngày tăng ca" rules={required}><Input type="date" /></Form.Item>
         <Form.Item name="title" label="Tiêu đề đề nghị" rules={required}><Input maxLength={160} /></Form.Item>
         <Form.Item name="startAt" label="Bắt đầu (giờ Việt Nam)" rules={required}><Input type="datetime-local" /></Form.Item>
@@ -255,7 +256,7 @@ export function OvertimeWorkspace({ user }: { user: AuthUser }) {
     <div className="workspace-filters" aria-label="Bộ lọc đề nghị tăng ca">
       <label>Từ ngày<Input type="date" value={filters.dateFrom} onChange={(event) => setFilters((current) => ({ ...current, dateFrom: event.target.value }))} /></label>
       <label>Đến ngày<Input type="date" value={filters.dateTo} onChange={(event) => setFilters((current) => ({ ...current, dateTo: event.target.value }))} /></label>
-      <label>Đơn vị<Select allowClear value={filters.teamOrgUnitId} placeholder="Tất cả đơn vị" options={context.data?.units.map((unit) => ({ value: unit.id, label: `${unit.code} — ${unit.name}` }))} onChange={(teamOrgUnitId) => setFilters((current) => ({ ...current, teamOrgUnitId }))} /></label>
+      <label>Đơn vị<Select {...unitSearchProps} allowClear value={filters.teamOrgUnitId} placeholder="Tất cả đơn vị" options={context.data?.units.map((unit) => ({ value: unit.id, label: `${unit.code} — ${unit.name}` }))} onChange={(teamOrgUnitId) => setFilters((current) => ({ ...current, teamOrgUnitId }))} /></label>
       <label>Trạng thái<Select allowClear value={filters.status} placeholder="Tất cả trạng thái" options={(Object.keys(statusLabels) as OvertimeStatus[]).map((status) => ({ value: status, label: statusLabels[status] }))} onChange={(status) => setFilters((current) => ({ ...current, status }))} /></label>
     </div>
     {requests.isError ? <Alert type="error" showIcon message="Không tải được danh sách đề nghị" description={errorMessage(requests.error)} /> : requests.isLoading ? <div className="workspace-loading"><Spin /> Đang tải đề nghị tăng ca…</div> : <div className="table-panel" role="region" tabIndex={0} aria-label="Danh sách đề nghị tăng ca"><Table className="workspace-table" rowKey="id" dataSource={requests.data?.items ?? []} columns={columns} scroll={{ x: 1060 }} pagination={{ pageSize: 12, showSizeChanger: false }} locale={{ emptyText: <Empty description="Không có đề nghị tăng ca trong khoảng ngày đã chọn" /> }} /></div>}

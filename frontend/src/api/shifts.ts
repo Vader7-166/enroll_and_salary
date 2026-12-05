@@ -55,10 +55,11 @@ export interface ShiftSwap {
 }
 const post = <T>(path: string, body: unknown) => api<T>(path, { method: "POST", body: JSON.stringify(body) });
 export const rotationApi = {
-  patterns: () => api<{ items: RotationPattern[] }>("/api/shifts/rotation-patterns"),
+  patterns: (forOrgUnitId?: string) => api<{ items: RotationPattern[] }>("/api/shifts/rotation-patterns" + (forOrgUnitId ? "?forOrgUnitId=" + forOrgUnitId : "")),
   createPattern: (body: Record<string, unknown>) => post<{ pattern: RotationPattern }>("/api/shifts/rotation-patterns", body),
   generate: (planId: string, body: Record<string, unknown>) => post<{ plan: ShiftPlan; generated: number; skipped: unknown[] }>("/api/shifts/plans/" + planId + "/generate", body),
   bulkAssign: (planId: string, body: Record<string, unknown>) => post<{ plan: ShiftPlan; assigned: number }>("/api/shifts/plans/" + planId + "/bulk-assign", body),
+  fromPattern: (body: { teamOrgUnitId: string; title: string; patternId: string; dateFrom: string; dateTo: string; members: Array<{ employeeId: string; cycleOffset: number }> }) => post<{ plan: ShiftPlan; generated: number; skipped: Array<{ employeeId: string; workDate: string; reason: string }> }>("/api/shifts/plans/from-pattern", body),
   copyPrevious: (body: Record<string, unknown>) => post<{ plan: ShiftPlan; copied: number; skipped: Array<{ id: string; code: string; fullName: string; days: number }> }>("/api/shifts/plans/copy-previous", body),
   swaps: (status?: string) => api<{ items: ShiftSwap[] }>("/api/shifts/swaps" + (status ? "?status=" + status : "")),
   createSwap: (body: { scheduleId: string; newShiftId: string; reason: string }) => post<{ swap: ShiftSwap }>("/api/shifts/swaps", body),

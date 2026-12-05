@@ -8,6 +8,7 @@ import type { ActualRow, OvertimeActualDetail, RawRow } from "../api/attendance"
 import { errorMessage } from "../api/client";
 import { AttendanceRulesView } from "./AttendanceRulesView";
 import { TechnicalDetails } from "./TechnicalDetails";
+import { formatMinutes } from "../format";
 
 const { Text } = Typography;
 const PAGE_SIZE = 20;
@@ -44,7 +45,7 @@ function vietnamTime(value: string | null | undefined): string {
 }
 
 function minutes(value: number): string {
-  return `${value.toLocaleString("vi-VN")} phút`;
+  return `${formatMinutes(value)} phút`;
 }
 
 function flagTags(flags: string[]) {

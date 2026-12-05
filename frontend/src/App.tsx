@@ -79,6 +79,7 @@ import { NotificationBell } from "./components/NotificationBell";
 import { AssistantButton } from "./components/AssistantDrawer";
 import { HandbookWorkspace } from "./components/HandbookWorkspace";
 import uiTokens from "../../docs/config/hrtp-ui-tokens.json";
+import { unitSearchProps } from "./search";
 
 const { Header, Sider, Content } = Layout;
 const { Title, Text } = Typography;
@@ -595,7 +596,7 @@ function EmployeesPage({ user }: { user: AuthUser }) {
         />
         </label>
         <label><span>Đơn vị</span>
-        <Select
+        <Select {...unitSearchProps}
           aria-label="Lọc theo đơn vị"
           placeholder="Tất cả đơn vị"
           value={orgUnitId}
@@ -855,7 +856,7 @@ function CreateEmployee({
             label="Đơn vị"
             rules={[{ required: true, message: "Chọn đơn vị." }]}
           >
-            <Select
+            <Select {...unitSearchProps}
               loading={loadingContext}
               options={allowedUnits.map((unit) => ({
                 value: unit.id,

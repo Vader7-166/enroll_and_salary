@@ -55,13 +55,16 @@ export class ShiftRotationService {
       minRestMinutes: version.minRestMinutes, effectiveFrom: key(version.effectiveFrom), effectiveTo: version.effectiveTo ? key(version.effectiveTo) : null })) };
   }
 
-  async patterns(user: AuthUser, query: { siteOrgUnitId?: string }) {
+  /** forOrgUnitId: only the patterns of that unit's own site, for a TT whose scope does not include the site itself. */
+  async patterns(user: AuthUser, query: { siteOrgUnitId?: string; forOrgUnitId?: string }) {
     const scope = await this.scope.load(user, "shift.read");
     const tree = await this.prisma.orgUnitVersion.findMany({ where: effectiveAt(businessDate()), select: { orgUnitId: true, parentId: true } });
     const sites = new Set<string>();
     for (const id of scope.allowed) for (const parent of ancestors(id, tree)) sites.add(parent);
     const rows = await this.prisma.shiftRotationPattern.findMany({ where: { siteOrgUnitId: query.siteOrgUnitId ? query.siteOrgUnitId : { in: [...sites, ...scope.allowed] } }, include: { versions: { orderBy: { effectiveFrom: "desc" } }, siteOrgUnit: { select: { code: true } } }, orderBy: { code: "asc" } });
-    return { items: rows.filter(row => sites.has(row.siteOrgUnitId) || scope.allowed.has(row.siteOrgUnitId)).map(row => this.patternView(row)) };
+    if (query.forOrgUnitId && !scope.allowed.has(query.forOrgUnitId)) fail("forbidden", "OUT_OF_SCOPE", "Đơn vị ngoài phạm vi được xem.");
+    const own = query.forOrgUnitId ? ancestors(query.forOrgUnitId, tree) : null;
+    return { items: rows.filter(row => (sites.has(row.siteOrgUnitId) || scope.allowed.has(row.siteOrgUnitId)) && (!own || own.has(row.siteOrgUnitId))).map(row => this.patternView(row)) };
   }
 
   async createPattern(user: AuthUser, dto: PatternInput & { siteOrgUnitId: string; code: string }, ip?: string) {
@@ -118,6 +121,16 @@ export class ShiftRotationService {
     return { kept, skipped };
   }
 
+  /** The pattern version in force on the first generated day; it must belong to the team's own site. */
+  private async effectivePattern(db: Db, patternId: string, teamOrgUnitId: string, start: Date) {
+    const pattern = await db.shiftRotationPattern.findUnique({ where: { id: patternId }, include: { versions: { where: effectiveAt(start) } } });
+    const version = pattern?.versions[0];
+    if (!pattern || !version) fail("missing", "PATTERN_NOT_EFFECTIVE", "Mẫu xoay ca không có phiên bản hiệu lực tại ngày bắt đầu.");
+    const tree = await db.orgUnitVersion.findMany({ where: effectiveAt(start), select: { orgUnitId: true, parentId: true } });
+    if (!ancestors(teamOrgUnitId, tree).has(pattern.siteOrgUnitId)) fail("forbidden", "PATTERN_OTHER_SITE", "Mẫu xoay ca thuộc cơ sở khác.");
+    return version;
+  }
+
   /** Rest gaps are reported per row first (all of them, not just the first) so TT can fix them before saving. */
   private async assertRest(db: Db, teamOrgUnitId: string, lines: Line[], patternRest: number) {
     if (!lines.length) return;
@@ -159,11 +172,7 @@ export class ShiftRotationService {
     const { start, end } = range(dto.dateFrom, dto.dateTo);
     return this.shifts.transaction(async db => {
       const plan = await this.draftPlan(db, user, planId, dto.revision);
-      const pattern = await db.shiftRotationPattern.findUnique({ where: { id: dto.patternId }, include: { versions: { where: effectiveAt(start) } } });
-      const version = pattern?.versions[0];
-      if (!pattern || !version) fail("missing", "PATTERN_NOT_EFFECTIVE", "Mẫu xoay ca không có phiên bản hiệu lực tại ngày bắt đầu.");
-      const tree = await db.orgUnitVersion.findMany({ where: effectiveAt(start), select: { orgUnitId: true, parentId: true } });
-      if (!ancestors(plan.teamOrgUnitId, tree).has(pattern.siteOrgUnitId)) fail("forbidden", "PATTERN_OTHER_SITE", "Mẫu xoay ca thuộc cơ sở khác.");
+      const version = await this.effectivePattern(db, dto.patternId, plan.teamOrgUnitId, start);
       const generated = await this.lines(db, generateFromPattern(version.sequence as Array<string | null>, dto.members, dto.dateFrom, dto.dateTo));
       const { kept, skipped } = await this.eligibility(db, user, plan.teamOrgUnitId, generated);
       const members = new Set(dto.members.map(member => member.employeeId));
@@ -183,6 +192,24 @@ export class ShiftRotationService {
       const lines = [...this.existing(plan, row => !cells.has(row.employeeId + "|" + row.workDate)), ...kept];
       await this.assertRest(db, plan.teamOrgUnitId, lines, 0);
       return { plan: await this.replace(db, user, plan, lines, "BULK_ASSIGN", ip), assigned: kept.length };
+    });
+  }
+
+  /** New DRAFT plan straight from a rotation pattern, so a first schedule needs no previous period and no placeholder row. */
+  async createFromPattern(user: AuthUser, dto: { teamOrgUnitId: string; title: string; patternId: string; dateFrom: string; dateTo: string; members: Array<{ employeeId: string; cycleOffset: number }> }, ip?: string) {
+    const { start } = range(dto.dateFrom, dto.dateTo);
+    return this.shifts.transaction(async db => {
+      await this.shifts.unitScope(user, "shift.plan", dto.teamOrgUnitId, [start], db);
+      const version = await this.effectivePattern(db, dto.patternId, dto.teamOrgUnitId, start);
+      const generated = await this.lines(db, generateFromPattern(version.sequence as Array<string | null>, dto.members, dto.dateFrom, dto.dateTo));
+      const { kept, skipped } = await this.eligibility(db, user, dto.teamOrgUnitId, generated);
+      if (!kept.length) fail("conflict", "NOTHING_TO_GENERATE", "Không sinh được lượt phân ca nào: nhân sự đã chọn không thuộc đơn vị trong khoảng ngày này.", { skipped });
+      if (kept.length > 5000) fail("bad", "PLAN_TOO_LARGE", "Mỗi lịch tối đa 5.000 lượt phân ca.");
+      await this.assertRest(db, dto.teamOrgUnitId, kept, version.minRestMinutes);
+      await this.shifts.validate(db, user, dto.teamOrgUnitId, kept, "shift.plan");
+      const plan = await db.shiftPlan.create({ data: { title: dto.title.trim(), teamOrgUnitId: dto.teamOrgUnitId, createdById: user.id, schedules: { create: kept } }, include: planInclude });
+      await this.shifts.record(db, user, plan, "GENERATE", null, undefined, ip);
+      return { plan: serialized(plan), generated: kept.length, skipped };
     });
   }
 
