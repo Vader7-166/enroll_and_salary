@@ -273,7 +273,8 @@ npm run demo:flow               # cơ sở demo NM-HD (2 tổ, 16 người): ch�
 `payroll`, `payslip`; chạy lại thì bỏ qua bước đã xong. Kỳ công đã khóa thì không mở lại được, nên muốn bấm tay từ đầu
 phải dùng CSDL mới. Giả lập chấm công (`sim:history`) bỏ qua NM-HD. Sau mọi bước, script còn chuẩn bị phần làm trực
 tiếp: một đề xuất OT ngày mai đang chờ `qd.hd` duyệt và file máy chấm công `.local/demo-flow/may-cham-cong-NM-HD-*.csv`
-cho 3 ngày đầu kỳ sau.
+cho kỳ sau, phủ mọi ca (thứ Hai–thứ Bảy) đã kết thúc tính đến lúc chạy. Khi demo, tổ trưởng **Sao chép lịch kỳ trước**
+cho cả kỳ sau rồi nhập file này; chạy lại script sáng hôm demo để file phủ tới hôm đó, nếu không các ngày sau file thành vắng mặt.
 
 `npm run demo:accounts` tạo `tt.bn`, `qd.bn`, `kt.bn`, `kt.all`, `ad.demo` (quyền hiệu lực từ ngày đơn vị bắt đầu) và đặt
 `DEMO_PASSWORD` cho **mọi** tài khoản; mật khẩu vẫn được băm trong CSDL. Mật khẩu mặc định chỉ nằm trong `.env`: không
