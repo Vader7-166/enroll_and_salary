@@ -55,13 +55,16 @@ export class ShiftRotationService {
       minRestMinutes: version.minRestMinutes, effectiveFrom: key(version.effectiveFrom), effectiveTo: version.effectiveTo ? key(version.effectiveTo) : null })) };
   }
 
-  async patterns(user: AuthUser, query: { siteOrgUnitId?: string }) {
+  /** forOrgUnitId: only the patterns of that unit's own site, for a TT whose scope does not include the site itself. */
+  async patterns(user: AuthUser, query: { siteOrgUnitId?: string; forOrgUnitId?: string }) {
     const scope = await this.scope.load(user, "shift.read");
     const tree = await this.prisma.orgUnitVersion.findMany({ where: effectiveAt(businessDate()), select: { orgUnitId: true, parentId: true } });
     const sites = new Set<string>();
     for (const id of scope.allowed) for (const parent of ancestors(id, tree)) sites.add(parent);
     const rows = await this.prisma.shiftRotationPattern.findMany({ where: { siteOrgUnitId: query.siteOrgUnitId ? query.siteOrgUnitId : { in: [...sites, ...scope.allowed] } }, include: { versions: { orderBy: { effectiveFrom: "desc" } }, siteOrgUnit: { select: { code: true } } }, orderBy: { code: "asc" } });
-    return { items: rows.filter(row => sites.has(row.siteOrgUnitId) || scope.allowed.has(row.siteOrgUnitId)).map(row => this.patternView(row)) };
+    if (query.forOrgUnitId && !scope.allowed.has(query.forOrgUnitId)) fail("forbidden", "OUT_OF_SCOPE", "Đơn vị ngoài phạm vi được xem.");
+    const own = query.forOrgUnitId ? ancestors(query.forOrgUnitId, tree) : null;
+    return { items: rows.filter(row => (sites.has(row.siteOrgUnitId) || scope.allowed.has(row.siteOrgUnitId)) && (!own || own.has(row.siteOrgUnitId))).map(row => this.patternView(row)) };
   }
 
   async createPattern(user: AuthUser, dto: PatternInput & { siteOrgUnitId: string; code: string }, ip?: string) {

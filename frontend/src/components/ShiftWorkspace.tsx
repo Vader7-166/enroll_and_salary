@@ -110,7 +110,7 @@ function PlanEditor({ plan, units, onClose, onSaved }: { plan: ShiftPlan | null;
       <Form.Item name="teamOrgUnitId" label="Tổ / đơn vị có nhân sự trực thuộc" rules={required}><Select {...unitSearchProps} disabled={Boolean(plan)} options={units.filter(u => u.type === "TEAM" || u.type === "DEPARTMENT").map(u => ({ value: u.id, label: u.pathLabel }))} onChange={() => { form.setFieldValue("slots", [{ workDate: today, mode: "ALL" }]); }} /></Form.Item>
       {!plan && <Form.Item name="source" label="Cách lập"><Radio.Group optionType="button" options={[{ value: "DAYS", label: "Nhập từng ngày / ca" }, { value: "PATTERN", label: "Sinh theo mẫu xoay ca (cả kỳ)" }]} /></Form.Item>}
       <Alert type="info" showIcon message="Tối đa 8 giờ/ngày, 48 giờ/tuần (thứ Hai–Chủ nhật); nghỉ chuyển ca ít nhất 12 giờ. Nháp/chờ duyệt chưa phải lịch chính thức." />
-      {source === "PATTERN" && !plan ? <PatternPlanFields unitId={unitId} units={units} /> : <>
+      {source === "PATTERN" && !plan ? <PatternPlanFields unitId={unitId} /> : <>
       {definitions.isError && <Alert type="error" message="Không tải được danh mục ca" description={errorMessage(definitions.error)} />}
       <Form.List name="slots" rules={[{ validator: async (_, rows) => { if (!rows?.length) throw new Error("Thêm ít nhất một ngày phân ca."); if (rows.length > 31) throw new Error("Mỗi lịch tối đa 31 dòng ngày/ca."); } }]}>
         {(fields, { add, remove }, { errors }) => <>

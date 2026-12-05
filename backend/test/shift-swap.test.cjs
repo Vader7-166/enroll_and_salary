@@ -81,6 +81,9 @@ test('Shift rotation (UAT-23), generation, bulk assignment, copy-previous and po
       const naPattern = (await ok('/shifts/rotation-patterns', ad, { siteOrgUnitId: na.id, code: 'NA-A1', name: 'Ca 1 Nghệ An', sequence: [A.id, null], minRestMinutes: 720, effectiveFrom: '2026-01-01' })).pattern;
       const foreign = await request('/shifts/plans/from-pattern', tt, { ...input, patternId: naPattern.id });
       assert.deepEqual([foreign.status, foreign.body.code], [403, 'PATTERN_OTHER_SITE']);
+      const forTeam = (await ok('/shifts/rotation-patterns?forOrgUnitId=' + team.id, tt)).items.map(item => item.code);
+      assert.ok(forTeam.includes('BN-A6N1') && !forTeam.includes('NA-A1'), 'the plan form lists the patterns of the team\'s own site, found server-side');
+      assert.equal((await request('/shifts/rotation-patterns?forOrgUnitId=' + unit('NM-NA-D1-T1').id, tt)).status, 403);
     });
 
     await t.test('Copy last period by weekday skips employees who left and lists them', async () => {

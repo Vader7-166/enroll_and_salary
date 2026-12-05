@@ -19,7 +19,7 @@ export class PatternDto extends PatternVersionDto {
   @IsUUID() siteOrgUnitId!: string;
   @Matches(/^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/) code!: string;
 }
-export class PatternQueryDto { @IsOptional() @IsUUID() siteOrgUnitId?: string; }
+export class PatternQueryDto { @IsOptional() @IsUUID() siteOrgUnitId?: string; @IsOptional() @IsUUID() forOrgUnitId?: string; }
 export class GenerateMemberDto { @IsUUID() employeeId!: string; @IsInt() @Min(0) @Max(61) cycleOffset!: number; }
 export class GenerateDto {
   @IsInt() @Min(0) revision!: number;

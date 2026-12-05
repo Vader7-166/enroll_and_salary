@@ -22,7 +22,7 @@ export function RotationPatternsTab({ canManage, units, shifts }: { canManage: b
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
   const [form] = Form.useForm();
-  const patterns = useQuery({ queryKey: ["shifts", "patterns"], queryFn: rotationApi.patterns });
+  const patterns = useQuery({ queryKey: ["shifts", "patterns"], queryFn: () => rotationApi.patterns() });
   const create = useMutation({ mutationFn: rotationApi.createPattern, onSuccess: () => { setOpen(false); form.resetFields(); void client.invalidateQueries({ queryKey: ["shifts", "patterns"] }); } });
   const codeOf = (id: string | null) => id ? shifts.find(shift => shift.id === id)?.code ?? "?" : "Nghỉ";
   return <div className="tab-stack">
@@ -63,7 +63,7 @@ export function RotationPatternsTab({ canManage, units, shifts }: { canManage: b
 export function PlanTools({ plan, shifts, onSaved }: { plan: ShiftPlan; shifts: Shift[]; onSaved: () => void }) {
   const [mode, setMode] = useState<"generate" | "bulk" | null>(null);
   const [form] = Form.useForm();
-  const patterns = useQuery({ queryKey: ["shifts", "patterns"], queryFn: rotationApi.patterns, enabled: mode === "generate" });
+  const patterns = useQuery({ queryKey: ["shifts", "patterns"], queryFn: () => rotationApi.patterns(), enabled: mode === "generate" });
   const members = [...new Map(plan.entries.map(entry => [entry.employee.id, entry.employee])).values()];
   const firstDay = plan.entries[0]?.workDate;
   const people = useQuery({ queryKey: ["shifts", "members", plan.teamOrgUnitId, firstDay], queryFn: () => shiftsApi.members(plan.teamOrgUnitId, firstDay!), enabled: Boolean(mode && firstDay) });
@@ -100,16 +100,14 @@ export interface PatternPlanValues { patternId: string; dateFrom: string; dateTo
 export const patternMembers = (values: PatternPlanValues) => values.employeeIds.map((employeeId, index) => ({ employeeId, cycleOffset: ((values.startDay ?? 1) - 1 + (values.offsetStep ?? 0) * index) % 62 }));
 
 /** Fields of "Lập lịch phân ca" when the plan is generated from a rotation pattern: a first schedule needs no previous period. */
-export function PatternPlanFields({ unitId, units }: { unitId?: string; units: OrgUnit[] }) {
+export function PatternPlanFields({ unitId }: { unitId?: string }) {
   const form = Form.useFormInstance();
   const dateFrom = Form.useWatch("dateFrom", form) as string | undefined;
   const patternId = Form.useWatch("patternId", form) as string | undefined;
-  const patterns = useQuery({ queryKey: ["shifts", "patterns"], queryFn: rotationApi.patterns });
+  // The server filters by the team's site: a TT's organization context holds only the team, not the site above it.
+  const patterns = useQuery({ queryKey: ["shifts", "patterns", unitId], queryFn: () => rotationApi.patterns(unitId), enabled: Boolean(unitId) });
   const people = useQuery({ queryKey: ["shifts", "members", unitId, dateFrom], queryFn: () => shiftsApi.members(unitId!, dateFrom!), enabled: Boolean(unitId && dateFrom) });
-  const byId = new Map(units.map(unit => [unit.id, unit]));
-  const sites = new Set<string>();
-  for (let unit = unitId ? byId.get(unitId) : undefined; unit; unit = unit.parentId ? byId.get(unit.parentId) : undefined) sites.add(unit.id);
-  const usable = (patterns.data?.items ?? []).filter(item => sites.has(item.siteOrgUnitId));
+  const usable = patterns.data?.items ?? [];
   const version = usable.find(item => item.id === patternId)?.versions.find(row => (!dateFrom || row.effectiveFrom <= dateFrom) && (!row.effectiveTo || !dateFrom || row.effectiveTo >= dateFrom));
   const all = people.data?.items ?? [];
   useEffect(() => { form.setFieldValue("employeeIds", all.map(member => member.id)); }, [people.data]); // eslint-disable-line react-hooks/exhaustive-deps
