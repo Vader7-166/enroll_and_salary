@@ -93,14 +93,14 @@ a, button { -webkit-tap-highlight-color: transparent; }
 .desktop-sider .ant-menu-item-group-list .ant-menu-item, .mobile-nav .ant-menu-item-group-list .ant-menu-item { padding-inline: 12px !important; }
 .shell-header { min-height: var(--header-height); height: auto; padding: 8px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; background: var(--surface); border-bottom: 1px solid var(--divider); line-height: normal; }
 .header-location { min-width: 0; display: flex; align-items: center; gap: 8px; overflow: hidden; }
-.header-location strong { overflow: hidden; color: var(--text); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.header-location strong { color: var(--text); font-weight: 500; overflow-wrap: anywhere; }
 .header-scope { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 280px; margin-left: auto; color: var(--secondary); font-size: 12px; }
-.header-scope > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.header-scope > span:last-child { overflow-wrap: anywhere; line-height: 1.35; }
 .header-scope > .anticon { flex: 0 0 auto; color: var(--primary-hover); }
 .user-menu { height: auto; display: flex; align-items: center; gap: 8px; padding: 4px !important; text-align: left; }
 .user-menu span:last-child { display: grid; line-height: 1.25; }
 .user-menu small { color: var(--secondary); font-size: 12px; }
-.user-menu strong { display: block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-menu strong { display: block; max-width: 260px; overflow-wrap: anywhere; }
 .user-avatar, .person-mark { display: grid; place-items: center; flex: 0 0 auto; width: 32px; height: 32px; border-radius: var(--radius); background: var(--tone-mint); color: var(--primary-hover); font-size: 12px; font-weight: 600; }
 .mobile-menu { display: none; }
 .mobile-nav .ant-drawer-body .ant-menu { border-inline-end: 0; }
@@ -809,3 +809,21 @@ button.ant-btn:not(:disabled):focus-visible, input.ant-input:focus-visible, .ant
 .confirm-step > .ant-btn { justify-self: start; }
 .warning-digest { display: grid; gap: 6px; margin: 0; padding-left: 20px; }
 .team-confirmation-more { margin-top: 4px; }
+
+/* Không cắt chữ bằng "…": mục chọn, giá trị đã chọn và thẻ của ô chọn nhiều được xuống dòng để đọc đủ.
+   Dropdown rộng theo nội dung (ConfigProvider popupMatchSelectWidth=false) nhưng không vượt khung nhìn. */
+.ant-select-dropdown { max-width: min(640px, calc(100vw - 24px)); }
+.ant-select-dropdown .ant-select-item-option-content { white-space: normal; overflow-wrap: anywhere; }
+.ant-select.ant-select-single .ant-select-selector { height: auto; min-height: 32px; }
+.ant-select.ant-select-single.ant-select-sm .ant-select-selector { min-height: 24px; }
+.ant-select.ant-select-single.ant-select-lg .ant-select-selector { min-height: 40px; }
+.ant-select.ant-select-single .ant-select-selector .ant-select-selection-item,
+.ant-select.ant-select-single .ant-select-selector .ant-select-selection-placeholder { white-space: normal; overflow-wrap: anywhere; line-height: 22px; padding-block: 4px; }
+.ant-select.ant-select-single.ant-select-sm .ant-select-selector .ant-select-selection-item,
+.ant-select.ant-select-single.ant-select-sm .ant-select-selector .ant-select-selection-placeholder { line-height: 20px; padding-block: 1px; }
+.ant-select.ant-select-single.ant-select-lg .ant-select-selector .ant-select-selection-item,
+.ant-select.ant-select-single.ant-select-lg .ant-select-selector .ant-select-selection-placeholder { line-height: 24px; padding-block: 7px; }
+.ant-select.ant-select-multiple .ant-select-selection-item { height: auto; }
+.ant-select.ant-select-multiple .ant-select-selection-item-content { white-space: normal; overflow-wrap: anywhere; }
+.wrap-anywhere { overflow-wrap: anywhere; }
+.overtime-window { margin-bottom: 16px; }

@@ -32,7 +32,7 @@ function TraceDrawer({ lineId, onClose }: { lineId: string; onClose: () => void 
         { key: "punches", label: "Lượt quẹt", children: day.punches.map(punch => `${new Date(punch.punchedAt).toLocaleString("vi-VN")} ${punch.direction} (${punch.deviceCode})`).join("; ") || "—" },
       ]} />)}
       <Title level={5}>Nguồn đã dùng</Title>
-      <Table size="small" rowKey={row => row.sourceType + row.sourceId} pagination={false} dataSource={trace.data.sources} columns={[{ title: "Loại", dataIndex: "sourceType" }, { title: "Mã", dataIndex: "sourceId", ellipsis: true }, { title: "Hash", dataIndex: "sourceHash", ellipsis: true }]} />
+      <Table size="small" rowKey={row => row.sourceType + row.sourceId} pagination={false} dataSource={trace.data.sources} columns={[{ title: "Loại", dataIndex: "sourceType" }, { title: "Mã", dataIndex: "sourceId", className: "wrap-anywhere" }, { title: "Hash", dataIndex: "sourceHash", className: "wrap-anywhere" }]} />
       <TechnicalDetails><pre>{JSON.stringify(trace.data.trace, null, 2)}</pre></TechnicalDetails>
     </div>}
   </Drawer>;

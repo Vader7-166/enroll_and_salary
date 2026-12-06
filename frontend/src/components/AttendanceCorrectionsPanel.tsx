@@ -10,6 +10,7 @@ import { errorMessage } from "../api/client";
 import { correctionsApi } from "../api/corrections";
 import type { Correction, CorrectionInput, CorrectionItem, CorrectionKind, CorrectionStatus, CorrectionTarget } from "../api/corrections";
 import { formatMinutes } from "../format";
+import { DateTimeInput } from "./TimeInputs";
 
 const { Text } = Typography;
 const PAGE_SIZE = 20;
@@ -304,8 +305,8 @@ function CorrectionEditor({
               </div>
               {kind === "CORRECTION" && <div className="correction-intervals">
                 {item.intervals.map((interval, index) => <div className="correction-interval-row" key={`${key}-${index}`}>
-                  <Input type="datetime-local" value={interval.startAt} onChange={event => updateItem(key, current => ({ ...current, intervals: current.intervals.map((value, position) => position === index ? { ...value, startAt: event.target.value } : value) }))} aria-label={`Bắt đầu khoảng ${index + 1} của ${item.target.employee.fullName}`} />
-                  <Input type="datetime-local" value={interval.endAt} onChange={event => updateItem(key, current => ({ ...current, intervals: current.intervals.map((value, position) => position === index ? { ...value, endAt: event.target.value } : value) }))} aria-label={`Kết thúc khoảng ${index + 1} của ${item.target.employee.fullName}`} />
+                  <DateTimeInput value={interval.startAt} onChange={next => updateItem(key, current => ({ ...current, intervals: current.intervals.map((value, position) => position === index ? { ...value, startAt: next } : value) }))} aria-label={`Bắt đầu khoảng ${index + 1} của ${item.target.employee.fullName}`} />
+                  <DateTimeInput value={interval.endAt} onChange={next => updateItem(key, current => ({ ...current, intervals: current.intervals.map((value, position) => position === index ? { ...value, endAt: next } : value) }))} aria-label={`Kết thúc khoảng ${index + 1} của ${item.target.employee.fullName}`} />
                   <Button onClick={() => updateItem(key, current => ({ ...current, intervals: current.intervals.filter((_, position) => position !== index) }))} aria-label={`Xóa khoảng ${index + 1}`}>Xóa</Button>
                 </div>)}
                 <Button disabled={item.intervals.length >= 8} onClick={() => updateItem(key, current => ({ ...current, intervals: [...current.intervals, { startAt: "", endAt: "" }] }))}>Thêm khoảng giờ</Button>
@@ -456,7 +457,7 @@ export function AttendanceCorrectionsPanel({
   const columns = useMemo<ColumnsType<Correction>>(() => [
     { title: "Trạng thái", dataIndex: "status", width: 120, render: statusTag },
     { title: "Loại", dataIndex: "kind", width: 150, render: kind => kind === "CORRECTION" ? "Điều chỉnh giờ công" : "Giải trình" },
-    { title: "Lý do", dataIndex: "reason", width: 290, ellipsis: true },
+    { title: "Lý do", dataIndex: "reason", width: 290 },
     { title: "Người lập", key: "creator", width: 170, render: (_, correction) => correction.createdBy.displayName },
     { title: "Ngày công", key: "dates", width: 160, render: (_, correction) => correction.items.map(item => item.workDate).filter((value, index, all) => all.indexOf(value) === index).join(", ") },
     { title: "Số người", key: "count", width: 100, align: "right", render: (_, correction) => correction.items.length.toLocaleString("vi-VN") },

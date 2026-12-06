@@ -7,6 +7,7 @@ import { leaveRequestsApi } from "../api/leave-requests";
 import type { LeaveRequestAction, LeaveRequestInput, LeaveRequestStatus, LeaveRequestView } from "../api/leave-requests";
 import { errorMessage } from "../api/client";
 import { formatMinutes } from "../format";
+import { DateTimeInput } from "./TimeInputs";
 const { Title, Paragraph, Text } = Typography;
 const needed = [{ required:true,message:"Trường này là bắt buộc." }];
 const unitLabels = { DAY:"Ngày", HALF:"Nửa ngày", HOUR:"Theo giờ" };
@@ -45,7 +46,7 @@ function RequestEditor({item,onClose,onSaved}:{item:LeaveRequestView|null;onClos
    <Form.Item name="dateFrom" label={unit==="DAY"?"Từ ngày công":"Ngày công"} rules={needed}><Input type="date" min="1900-01-01" max="2200-12-31" /></Form.Item>
    {unit==="DAY"&&<Form.Item name="dateTo" label="Đến ngày công" rules={needed}><Input type="date" min="1900-01-01" max="2200-12-31" /></Form.Item>}
    {unit==="HALF"&&<Form.Item name="half" label="Phần ca nghỉ" rules={needed}><Select ref={preserveRequiredCombobox} options={[{value:"FIRST",label:"Nửa đầu ca"},{value:"SECOND",label:"Nửa cuối ca"}]} /></Form.Item>}
-   {unit==="HOUR"&&<><Form.Item name="startAt" label="Bắt đầu nghỉ" rules={needed}><Input type="datetime-local" /></Form.Item><Form.Item name="endAt" label="Kết thúc nghỉ" rules={needed}><Input type="datetime-local" /></Form.Item></>}</div>
+   {unit==="HOUR"&&<><Form.Item name="startAt" label="Bắt đầu nghỉ" rules={needed}><DateTimeInput /></Form.Item><Form.Item name="endAt" label="Kết thúc nghỉ" rules={needed}><DateTimeInput /></Form.Item></>}</div>
    <Form.Item name="reason" label="Lý do nghỉ" rules={[{required:true,whitespace:true,message:"Nhập lý do nghỉ."}]}><Input.TextArea rows={3} maxLength={2000} showCount /></Form.Item>
    <Form.Item name="documentReference" label="Tham chiếu chứng từ"><Input maxLength={500} placeholder="Số / nơi lưu chứng từ; bắt buộc khi loại nghỉ yêu cầu" /></Form.Item>
    {(employees.isError||types.isError)&&<Alert type="error" showIcon message="Không tải được danh mục" description={errorMessage(employees.error??types.error)} />}

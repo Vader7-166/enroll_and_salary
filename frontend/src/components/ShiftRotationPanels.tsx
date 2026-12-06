@@ -130,7 +130,7 @@ export function PatternPlanFields({ unitId }: { unitId?: string }) {
       <Form.Item name="offsetStep" label="Lệch chu kỳ giữa hai người liên tiếp (ngày)" extra="0: cả tổ cùng lịch; 2: người sau lệch thêm 2 ngày."><InputNumber min={0} max={61} /></Form.Item>
     </div>
     <Form.Item name="employeeIds" label={"Nhân sự hiệu lực tại ngày bắt đầu" + (all.length ? " (" + all.length + " người trong đơn vị)" : "")} rules={[{ required: true, message: "Chọn ít nhất một người." }]}>
-      <Select mode="multiple" showSearch optionFilterProp="label" maxTagCount="responsive" disabled={!unitId || !dateFrom} loading={people.isLoading} options={all.map(member => ({ value: member.id, label: member.code + " — " + member.fullName }))} />
+      <Select mode="multiple" showSearch optionFilterProp="label" disabled={!unitId || !dateFrom} loading={people.isLoading} options={all.map(member => ({ value: member.id, label: member.code + " — " + member.fullName }))} />
     </Form.Item>
     {people.isError && <Alert type="error" showIcon message="Không tải được nhân sự theo ngày" description={errorMessage(people.error)} />}
   </>;

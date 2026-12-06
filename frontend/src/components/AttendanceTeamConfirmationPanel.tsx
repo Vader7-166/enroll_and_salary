@@ -12,6 +12,7 @@ import { FLAG_LABELS, IssueBucketSummary, partitionIssues } from "./IssueBuckets
 import { ConfirmationSteps, WarningDigest, pendingStepCount, shortDate, vnToday } from "./TeamConfirmationGuide";
 import { formatMinutes } from "../format";
 import { unitSearchProps } from "../search";
+import { DateTimeInput } from "./TimeInputs";
 
 const { Text, Title } = Typography;
 const { TextArea } = Input;
@@ -357,8 +358,8 @@ export function AttendanceTeamConfirmationPanel({ user, periodId, onNavigate }: 
         <Title level={3} id="team-confirmation-coverage-form">Admin xác nhận đủ nguồn</Title>
         <Alert type="info" showIcon message="Ghi rõ chứng từ và lý do đã nhận đủ dữ liệu chấm công." description="Nhập giờ Việt Nam (UTC+07:00), bao gồm toàn bộ khoảng thời gian cần thu nhận dữ liệu ở trên. Nếu không có lượt chấm công, không chọn tệp nhưng vẫn phải ghi chứng từ." />
         <div className="team-confirmation-form">
-          <label>Nhận dữ liệu từ (giờ Việt Nam)<Input type="datetime-local" value={coveredFrom} onChange={event => setCoveredFrom(event.target.value)} aria-label="Nhận dữ liệu từ giờ Việt Nam" /></label>
-          <label>Nhận dữ liệu đến (giờ Việt Nam)<Input type="datetime-local" value={coveredUntil} onChange={event => setCoveredUntil(event.target.value)} aria-label="Nhận dữ liệu đến giờ Việt Nam" /></label>
+          <label>Nhận dữ liệu từ (giờ Việt Nam)<DateTimeInput value={coveredFrom} onChange={setCoveredFrom} aria-label="Nhận dữ liệu từ giờ Việt Nam" /></label>
+          <label>Nhận dữ liệu đến (giờ Việt Nam)<DateTimeInput value={coveredUntil} onChange={setCoveredUntil} aria-label="Nhận dữ liệu đến giờ Việt Nam" /></label>
           <label>Chứng từ / tham chiếu<Input value={reference} maxLength={500} onChange={event => setReference(event.target.value)} aria-label="Chứng từ hoặc tham chiếu" /></label>
           <label>Lý do<TextArea value={reason} maxLength={2000} rows={2} onChange={event => setReason(event.target.value)} aria-label="Lý do đủ nguồn" /></label>
           <div className="team-confirmation-batch-picker"><Text strong>Lô nguồn đã đối chiếu</Text><Checkbox.Group value={batchIds} onChange={values => setBatchIds(values as string[])} options={current.collection.batches.map(batch => ({ value: batch.id, label: batch.fileName }))} /></div>

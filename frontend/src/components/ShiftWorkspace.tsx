@@ -11,6 +11,7 @@ import { errorMessage } from "../api/client";
 import { rotationApi, shiftsApi } from "../api/shifts";
 import type { PlanFilters, PlanInput, PlanSlot, PlanStatus, ScheduleEntry, Shift, ShiftInput, ShiftPlan } from "../api/shifts";
 import { unitSearchProps } from "../search";
+import { TimeInput } from "./TimeInputs";
 
 const { Title, Paragraph, Text } = Typography;
 const statusLabels: Record<PlanStatus, string> = { DRAFT: "Nháp", PENDING: "Chờ duyệt", APPROVED: "Đã duyệt", RETURNED: "Trả lại", CANCELLED: "Đã hủy" };
@@ -52,8 +53,8 @@ function DefinitionEditor({ shift, units, onClose }: { shift: Shift | null; unit
         <Form.Item name="code" label="Mã ca" rules={[...required, { pattern: /^[A-Z0-9][A-Z0-9_-]{0,31}$/, message: "Tối đa 32 ký tự in hoa, số, _ hoặc -." }]}><Input maxLength={32} /></Form.Item>
         <Form.Item name="name" label="Tên ca" rules={required}><Input maxLength={120} /></Form.Item>
         <Form.Item name="kind" label="Loại ca" rules={required}><Select options={Object.entries(kindLabels).map(([value, label]) => ({ value, label }))} /></Form.Item>
-        <Form.Item name="startTime" label="Giờ bắt đầu" rules={required}><Input type="time" /></Form.Item>
-        <Form.Item name="endTime" label="Giờ kết thúc" rules={required}><Input type="time" /></Form.Item>
+        <Form.Item name="startTime" label="Giờ bắt đầu" rules={required}><TimeInput /></Form.Item>
+        <Form.Item name="endTime" label="Giờ kết thúc" rules={required}><TimeInput /></Form.Item>
         <Form.Item name="crossesMidnight" valuePropName="checked" label="Ngày kết thúc"><Checkbox>Kết thúc vào ngày hôm sau</Checkbox></Form.Item>
         <Form.Item name="breakStartOffset" label="Bắt đầu nghỉ sau (phút từ đầu ca)" rules={required}><InputNumber className="full-width" min={0} max={1439} precision={0} /></Form.Item>
         <Form.Item name="breakMinutes" label="Thời gian nghỉ giữa ca (phút)" rules={required}><InputNumber className="full-width" min={0} max={1439} precision={0} /></Form.Item>

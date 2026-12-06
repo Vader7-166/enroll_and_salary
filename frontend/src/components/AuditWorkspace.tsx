@@ -5,6 +5,7 @@ import { useState } from "react";
 import { errorMessage } from "../api/client";
 import { auditApi } from "../api/audit";
 import type { AuditFilter, AuditRecord, IntegrityCheck } from "../api/audit";
+import { DateTimeInput } from "./TimeInputs";
 
 const { Title, Text } = Typography;
 const resultColor: Record<string, string> = { SUCCESS: "success", ALLOWED: "success", VALID: "success", DENIED: "error", EMPTY: "warning", BROKEN: "error" };
@@ -36,8 +37,8 @@ function AuditLogTab() {
   const rows = logs.data?.pages.flatMap(page => page.items) ?? [];
   return <div className="tab-stack">
     <Form form={form} layout="vertical" className="audit-filters" onFinish={submit} initialValues={{ from: localInput(new Date(Date.now() - 7 * 86400000)) }}>
-      <Form.Item name="from" label="Từ thời điểm"><Input type="datetime-local" /></Form.Item>
-      <Form.Item name="to" label="Đến thời điểm"><Input type="datetime-local" /></Form.Item>
+      <Form.Item name="from" label="Từ thời điểm"><DateTimeInput /></Form.Item>
+      <Form.Item name="to" label="Đến thời điểm"><DateTimeInput /></Form.Item>
       <Form.Item name="actor" label="Người thực hiện"><Input placeholder="Tên hoặc mã tài khoản" allowClear /></Form.Item>
       <Form.Item name="action" label="Hành động"><Select placeholder="Tất cả hành động" allowClear showSearch options={options(facets.data?.actions)} /></Form.Item>
       <Form.Item name="entityType" label="Loại đối tượng"><Select placeholder="Tất cả đối tượng" allowClear showSearch options={options(facets.data?.entityTypes)} /></Form.Item>

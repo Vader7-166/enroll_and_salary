@@ -1,6 +1,6 @@
 import { CheckOutlined, CloseOutlined, EditOutlined, PlusOutlined, SendOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Descriptions, Empty, Form, Input, Modal, Select, Space, Spin, Table, Tabs, Tag, Typography } from "antd";
+import { Alert, Button, Checkbox, Descriptions, Empty, Form, Input, Modal, Select, Space, Spin, Table, Tabs, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { useState } from "react";
 import type { AuthUser } from "../api/hrtp";
@@ -9,6 +9,7 @@ import { overtimeApi } from "../api/overtime";
 import { OvertimePayPanel } from "./OvertimePayPanel";
 import type { OvertimeAction, OvertimeFilters, OvertimeHistory, OvertimeInput, OvertimeSnapshot, OvertimeStatus } from "../api/overtime";
 import { unitSearchProps } from "../search";
+import { TimeInput } from "./TimeInputs";
 
 const { Title, Paragraph, Text } = Typography;
 const required = [{ required: true, message: "Trường này là bắt buộc." }];
@@ -44,6 +45,23 @@ function toVietnamOffset(value: string): string {
   return `${value.slice(0, 16)}:00+07:00`;
 }
 
+function addDay(date: string): string {
+  return new Date(Date.parse(date + "T00:00:00Z") + 86400000).toISOString().slice(0, 10);
+}
+
+function shortDate(date: string): string {
+  return date.slice(8, 10) + "/" + date.slice(5, 7);
+}
+
+/** Ghép ngày công với giờ bắt đầu/kết thúc: giờ kết thúc không sau giờ bắt đầu nghĩa là OT kết thúc sang ngày hôm sau. */
+function overtimeWindow(values: Pick<OvertimeFormValues, "workDate" | "startNextDay" | "startTime" | "endTime">) {
+  if (!values.workDate || !values.startTime || !values.endTime) return null;
+  const startDate = values.startNextDay ? addDay(values.workDate) : values.workDate;
+  const endDate = values.endTime > values.startTime ? startDate : addDay(startDate);
+  const start = `${startDate}T${values.startTime}`, end = `${endDate}T${values.endTime}`;
+  return { start, end, startDate, endDate, minutes: (Date.parse(end + "Z") - Date.parse(start + "Z")) / 60000 };
+}
+
 function toVietnamInput(value: string): string {
   return new Date(new Date(value).getTime() + 7 * 3600000).toISOString().slice(0, 16);
 }
@@ -52,8 +70,9 @@ interface OvertimeFormValues {
   teamOrgUnitId: string;
   title: string;
   workDate: string;
-  startAt: string;
-  endAt: string;
+  startNextDay?: boolean;
+  startTime: string;
+  endTime: string;
   reason: string;
   employeeIds: string[];
   consents: Record<string, string>;
@@ -65,6 +84,7 @@ function RequestEditor({ request, onClose }: { request: OvertimeSnapshot | null;
   const unitId = Form.useWatch("teamOrgUnitId", form);
   const workDate = Form.useWatch("workDate", form);
   const employeeIds = Form.useWatch("employeeIds", form) ?? [];
+  const span = overtimeWindow({ workDate, startNextDay: Form.useWatch("startNextDay", form), startTime: Form.useWatch("startTime", form), endTime: Form.useWatch("endTime", form) });
   const context = useQuery({ queryKey: ["overtime", "context"], queryFn: overtimeApi.context });
   const members = useQuery({
     queryKey: ["overtime", "members", unitId, workDate],
@@ -73,12 +93,14 @@ function RequestEditor({ request, onClose }: { request: OvertimeSnapshot | null;
   });
   const mutation = useMutation({
     mutationFn: (values: OvertimeFormValues) => {
+      const range = overtimeWindow(values);
+      if (!range) throw new Error("Chọn ngày tăng ca, giờ bắt đầu và giờ kết thúc.");
       const payload: OvertimeInput = {
         teamOrgUnitId: values.teamOrgUnitId,
         title: values.title.trim(),
         workDate: values.workDate,
-        startAt: toVietnamOffset(values.startAt),
-        endAt: toVietnamOffset(values.endAt),
+        startAt: toVietnamOffset(range.start),
+        endAt: toVietnamOffset(range.end),
         reason: values.reason.trim(),
         members: values.employeeIds.map((employeeId) => ({ employeeId, consentReference: values.consents[employeeId].trim() })),
       };
@@ -95,8 +117,9 @@ function RequestEditor({ request, onClose }: { request: OvertimeSnapshot | null;
     teamOrgUnitId: request.teamOrgUnitId,
     title: request.title,
     workDate: request.workDate,
-    startAt: toVietnamInput(request.startAt),
-    endAt: toVietnamInput(request.endAt),
+    startNextDay: toVietnamInput(request.startAt).slice(0, 10) !== request.workDate,
+    startTime: toVietnamInput(request.startAt).slice(11, 16),
+    endTime: toVietnamInput(request.endAt).slice(11, 16),
     reason: request.reason,
     employeeIds: request.members.map(({ employee }) => employee.id),
     consents: Object.fromEntries(request.members.map(({ employee, consentReference }) => [employee.id, consentReference])),
@@ -122,9 +145,15 @@ function RequestEditor({ request, onClose }: { request: OvertimeSnapshot | null;
         <Form.Item name="teamOrgUnitId" label="Đơn vị / tổ" rules={required}><Select {...unitSearchProps} loading={context.isLoading} options={context.data?.units.map((unit) => ({ value: unit.id, label: `${unit.code} — ${unit.name}` }))} /></Form.Item>
         <Form.Item name="workDate" label="Ngày tăng ca" rules={required}><Input type="date" /></Form.Item>
         <Form.Item name="title" label="Tiêu đề đề nghị" rules={required}><Input maxLength={160} /></Form.Item>
-        <Form.Item name="startAt" label="Bắt đầu (giờ Việt Nam)" rules={required}><Input type="datetime-local" /></Form.Item>
-        <Form.Item name="endAt" label="Kết thúc (giờ Việt Nam)" rules={required}><Input type="datetime-local" /></Form.Item>
+        <Form.Item name="startTime" label="Giờ bắt đầu (24h, giờ Việt Nam)" rules={required}><TimeInput /></Form.Item>
+        <Form.Item name="endTime" label="Giờ kết thúc (24h)" rules={required} extra="Giờ kết thúc nhỏ hơn giờ bắt đầu: OT kết thúc sang ngày hôm sau."><TimeInput /></Form.Item>
+        <Form.Item name="startNextDay" valuePropName="checked" label="Ngày bắt đầu">
+          <Checkbox disabled={!workDate}>{workDate ? `Bắt đầu sang ngày hôm sau (${shortDate(addDay(workDate))}), ví dụ OT sau ca đêm` : "Bắt đầu sang ngày hôm sau"}</Checkbox>
+        </Form.Item>
       </div>
+      {span && <Alert className="overtime-window" type={span.minutes > 720 ? "error" : "info"} showIcon
+        message={`OT từ ${span.start.slice(11)} ngày ${shortDate(span.startDate)} đến ${span.end.slice(11)} ngày ${shortDate(span.endDate)} · ${formatHours(span.minutes)}`}
+        description={span.minutes > 720 ? "Một đề nghị tối đa 12 giờ." : undefined} />}
       <Form.Item name="reason" label="Lý do tăng ca" rules={required}><Input.TextArea rows={3} maxLength={2000} /></Form.Item>
       <Form.Item name="employeeIds" label="Nhân sự tham gia" rules={[{ required: true, type: "array", min: 1, message: "Chọn ít nhất một nhân sự." }]}>
         <Select mode="multiple" showSearch optionFilterProp="label" loading={members.isLoading} disabled={!unitId || !workDate} options={members.data?.items.map((member) => ({ value: member.id, label: `${member.code} — ${member.fullName}` }))} />
@@ -176,7 +205,7 @@ function RequestDetail({ id, user, canApprove, onClose, onEdit }: { id: string; 
     { title: "Thao tác", dataIndex: "action", width: 110, render: (action: OvertimeHistory["action"]) => actionLabel[action] },
     { title: "Người thực hiện", dataIndex: ["actor", "displayName"] },
     { title: "Trạng thái", render: (_, row) => <>{row.fromStatus && <Tag color={statusColors[row.fromStatus]}>{statusLabels[row.fromStatus]}</Tag>} → <Tag color={statusColors[row.toStatus]}>{statusLabels[row.toStatus]}</Tag></> },
-    { title: "Lý do", dataIndex: "reason", ellipsis: true },
+    { title: "Lý do", dataIndex: "reason" },
     { title: "Bản lưu lịch sử", width: 145, render: (_, row) => <Button type="link" onClick={() => { setSnapshot(row.snapshot); setDetailTab("summary"); }}>Xem phiên bản {row.revision}</Button> },
   ];
   const summary = <>
@@ -243,7 +272,7 @@ export function OvertimeWorkspace({ user }: { user: AuthUser }) {
   const columns: ColumnsType<OvertimeSnapshot> = [
     { title: "Ngày", dataIndex: "workDate", width: 110 },
     { title: "Đơn vị", dataIndex: "teamOrgUnitCode", width: 105 },
-    { title: "Đề nghị", dataIndex: "title", ellipsis: true },
+    { title: "Đề nghị", dataIndex: "title" },
     { title: "Thời gian (VN)", render: (_, row) => <>{vietnamDateTime(row.startAt)}<br />{vietnamDateTime(row.endAt)}</>, width: 180 },
     { title: "Thời lượng", dataIndex: "requestedMinutes", width: 110, align: "right", render: formatHours },
     { title: "Nhân sự", dataIndex: "members", width: 90, align: "right", render: (members: OvertimeSnapshot["members"]) => members.length },
