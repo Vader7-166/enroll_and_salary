@@ -72,9 +72,12 @@ test('Overtime requests on isolated PostgreSQL and HTTP API', { timeout: 180000 
     const qdContext = await ok('/overtime/context', qd);
     assert.equal(qdContext.canPlan, false); assert.equal(qdContext.canApprove, true);
     assert.equal((await requestCall('/overtime/context', ad)).status, 403);
+    // OT chỉ được gửi/duyệt khi ngày công thuộc một kỳ công đã tạo: Admin tạo sẵn kỳ cho các ngày OT kiểm chứng.
+    await ok('/periods', ad, { code: 'OT-SUMMER', scopeOrgUnitId: site.id, month: `${year}-06`, dateFrom: date(5, 26), dateTo: date(7, 25) });
+    await ok('/periods', ad, { code: 'OT-LOCK', scopeOrgUnitId: site.id, month: `${year}-12`, dateFrom: date(12, 1), dateTo: date(12, 31) });
 
     const workers = {};
-    for (const code of ['FLOW', 'REJECT', 'BOUNDARY', 'CAP', 'LOCK', 'HISTORY', 'SHIFT']) {
+    for (const code of ['FLOW', 'REJECT', 'BOUNDARY', 'CAP', 'LOCK', 'HISTORY', 'SHIFT', 'PERIOD']) {
       workers[code] = (await ok('/employees', kt, {
         code: 'OT-' + code, fullName: 'Nhân sự kiểm chứng tăng ca ' + code,
         gender: 'OTHER', dob: '1985-01-01', hireDate: `${year - 1}-01-01`, orgUnitId: source.id,
@@ -177,6 +180,15 @@ test('Overtime requests on isolated PostgreSQL and HTTP API', { timeout: 180000 
       } });
     }
 
+    await t.test('OT on a work date outside every attendance period can be drafted but not submitted or approved', async () => {
+      const draft = await create(workers.PERIOD.id, date(9, 10));
+      assert.equal(draft.status, 'DRAFT');
+      const refused = await requestCall('/overtime/requests/' + draft.id + '/submit', tt, { revision: draft.revision });
+      assert.equal(refused.status, 409);
+      assert.match(refused.body.message, new RegExp('Ngày công 10/09/' + year + ' chưa thuộc kỳ công nào của tổ: Admin cần tạo kỳ công'));
+      await ok('/periods', ad, { code: 'OT-SEP', scopeOrgUnitId: site.id, month: `${year}-09`, dateFrom: date(8, 26), dateTo: date(9, 25) });
+      assert.equal((await approve(await submit(draft))).status, 'APPROVED');
+    });
     await t.test('Daily, monthly, yearly caps, warning and pending recheck use approved reservations', async () => {
       await fixture(workers.CAP.id, date(6, 17), `${date(6, 17)}T03:00:00.000Z`, `${date(6, 17)}T07:00:00.000Z`);
       let cap = await create(workers.CAP.id, date(6, 17), { startAt: `${date(6, 17)}T17:00:00+07:00`, endAt: `${date(6, 17)}T18:00:00+07:00` });
@@ -232,7 +244,7 @@ test('Overtime requests on isolated PostgreSQL and HTTP API', { timeout: 180000 
         { month: `${year}-12`, minutes: 720, limitMinutes: 2400 },
         { month: `${year + 1}-01`, minutes: 120, limitMinutes: 2400 },
       ]);
-      const period = (await ok('/periods', ad, { code: 'OT-LOCK', scopeOrgUnitId: site.id, month: `${year}-12`, dateFrom: date(12, 1), dateTo: date(12, 31) })).period;
+      const period = await db.businessPeriod.findFirstOrThrow({ where: { code: 'OT-LOCK' } });
       await db.businessPeriod.update({ where: { id: period.id }, data: { status: 'LOCKED' } });
       assert.equal((await requestCall('/overtime/requests', tt, input(workers.LOCK.id, date(12, 20)))).status, 409);
       assert.equal((await requestCall('/overtime/requests/' + crossing.id + '/update', tt, { ...input(workers.LOCK.id, date(12, 31)), revision: crossing.revision })).status, 409);

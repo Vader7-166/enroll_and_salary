@@ -80,7 +80,7 @@ export function PlanTools({ plan, shifts, onSaved }: { plan: ShiftPlan; shifts: 
       <Form form={form} layout="vertical" onFinish={values => save.mutate(values)} initialValues={{ offsetStep: 0 }}>
         {mode === "generate" ? <>
           <Form.Item name="patternId" label="Mẫu" rules={[{ required: true }]}><Select loading={patterns.isLoading} options={patterns.data?.items.map(item => ({ value: item.id, label: item.versions[0]?.name + " (" + item.code + ")" }))} /></Form.Item>
-          <div className="form-grid"><Form.Item name="dateFrom" label="Từ ngày" rules={[{ required: true }]}><Input type="date" /></Form.Item><Form.Item name="dateTo" label="Đến ngày" rules={[{ required: true }]}><Input type="date" /></Form.Item></div>
+          <div className="form-grid"><Form.Item name="dateFrom" label="Từ ngày" rules={[{ required: true }]}><Input type="date" /></Form.Item><Form.Item name="dateTo" label="Đến ngày" rules={[{ required: true }]} extra="Lịch phải nằm trọn trong một kỳ công (26 → 25); ngày thuộc kỳ sau thì lập lịch mới."><Input type="date" /></Form.Item></div>
           <Form.Item name="offsetStep" label="Lệch chu kỳ giữa hai người liên tiếp (ngày)" extra="0: cùng điểm bắt đầu; 2: người sau bắt đầu chu kỳ muộn hơn 2 ngày."><InputNumber min={0} max={61} /></Form.Item>
         </> : <>
           <Form.Item name="shiftId" label="Ca" rules={[{ required: true }]}><Select options={shifts.filter(shift => shift.active).map(shift => ({ value: shift.id, label: shift.code + " — " + shift.name }))} /></Form.Item>
@@ -122,7 +122,7 @@ export function PatternPlanFields({ unitId }: { unitId?: string }) {
     </Form.Item>
     <div className="form-grid">
       <Form.Item name="dateFrom" label="Từ ngày" rules={[{ required: true, message: "Chọn ngày bắt đầu." }]} extra={weekday ? "Ngày này là " + weekday + "." : undefined}><Input type="date" /></Form.Item>
-      <Form.Item name="dateTo" label="Đến ngày" dependencies={["dateFrom"]} rules={[{ required: true, message: "Chọn ngày kết thúc." }, ({ getFieldValue }) => ({ validator: async (_, value) => { if (value && getFieldValue("dateFrom") && value < getFieldValue("dateFrom")) throw new Error("Đến ngày phải từ ngày bắt đầu trở đi."); } })]}><Input type="date" /></Form.Item>
+      <Form.Item name="dateTo" label="Đến ngày" extra="Lịch phải nằm trọn trong một kỳ công (26 → 25); ngày thuộc kỳ sau thì lập lịch mới." dependencies={["dateFrom"]} rules={[{ required: true, message: "Chọn ngày kết thúc." }, ({ getFieldValue }) => ({ validator: async (_, value) => { if (value && getFieldValue("dateFrom") && value < getFieldValue("dateFrom")) throw new Error("Đến ngày phải từ ngày bắt đầu trở đi."); } })]}><Input type="date" /></Form.Item>
     </div>
     {version && <Paragraph type="secondary">Chu kỳ {version.cycleDays} ngày, nghỉ giữa hai ca ít nhất {version.minRestMinutes / 60} giờ. Lịch sinh ra là lịch nháp; xem lại trước khi gửi duyệt.</Paragraph>}
     <div className="form-grid">
@@ -130,7 +130,7 @@ export function PatternPlanFields({ unitId }: { unitId?: string }) {
       <Form.Item name="offsetStep" label="Lệch chu kỳ giữa hai người liên tiếp (ngày)" extra="0: cả tổ cùng lịch; 2: người sau lệch thêm 2 ngày."><InputNumber min={0} max={61} /></Form.Item>
     </div>
     <Form.Item name="employeeIds" label={"Nhân sự hiệu lực tại ngày bắt đầu" + (all.length ? " (" + all.length + " người trong đơn vị)" : "")} rules={[{ required: true, message: "Chọn ít nhất một người." }]}>
-      <Select mode="multiple" showSearch optionFilterProp="label" maxTagCount="responsive" disabled={!unitId || !dateFrom} loading={people.isLoading} options={all.map(member => ({ value: member.id, label: member.code + " — " + member.fullName }))} />
+      <Select mode="multiple" showSearch optionFilterProp="label" disabled={!unitId || !dateFrom} loading={people.isLoading} options={all.map(member => ({ value: member.id, label: member.code + " — " + member.fullName }))} />
     </Form.Item>
     {people.isError && <Alert type="error" showIcon message="Không tải được nhân sự theo ngày" description={errorMessage(people.error)} />}
   </>;
@@ -150,7 +150,7 @@ export function CopyPreviousButton({ units, onCreated }: { units: OrgUnit[]; onC
         <Form.Item name="title" label="Tên lịch mới" rules={[{ required: true, whitespace: true }]}><Input /></Form.Item>
         <div className="form-grid">
           <Form.Item name="sourceFrom" label="Kỳ nguồn từ" rules={[{ required: true }]}><Input type="date" /></Form.Item><Form.Item name="sourceTo" label="Kỳ nguồn đến" rules={[{ required: true }]}><Input type="date" /></Form.Item>
-          <Form.Item name="targetFrom" label="Kỳ mới từ" rules={[{ required: true }]}><Input type="date" /></Form.Item><Form.Item name="targetTo" label="Kỳ mới đến" rules={[{ required: true }]}><Input type="date" /></Form.Item>
+          <Form.Item name="targetFrom" label="Kỳ mới từ" rules={[{ required: true }]}><Input type="date" /></Form.Item><Form.Item name="targetTo" label="Kỳ mới đến" rules={[{ required: true }]} extra="Lịch phải nằm trọn trong một kỳ công (26 → 25); ngày thuộc kỳ sau thì lập lịch mới."><Input type="date" /></Form.Item>
         </div>
         <Form.Item name="mode" label="Căn ngày"><Radio.Group options={[{ value: "WEEKDAY", label: "Theo thứ trong tuần" }, { value: "CYCLE", label: "Theo chu kỳ" }]} /></Form.Item>
         {mode === "CYCLE" && <Form.Item name="cycleDays" label="Số ngày chu kỳ" rules={[{ required: true }]}><InputNumber min={1} max={62} /></Form.Item>}

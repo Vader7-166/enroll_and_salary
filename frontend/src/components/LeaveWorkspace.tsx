@@ -466,7 +466,7 @@ function BalanceDrawer({ employeeId, year, asOf, canManage, onClose }: { employe
     { title: "Số ngày", dataIndex: "days", align: "right", width: 110, render: (value) => <span className="numeric">{decimal(value)}</span> },
     { title: "Hết hạn", dataIndex: "expiresAt", width: 110, render: (value) => value ?? "—" },
     { title: "Hồ sơ / tham chiếu", width: 240, render: (_, row) => <><Text>{row.operation.actor.displayName}</Text><small className="table-subtext">{requestReference(row)}</small></> },
-    { title: "Lý do", dataIndex: ["operation", "reason"], width: 240, ellipsis: true },
+    { title: "Lý do", dataIndex: ["operation", "reason"], width: 240 },
   ];
   return <><Drawer className="leave-drawer" title={"Quỹ phép năm " + year} open onClose={onClose} width={1040} extra={canManage && balance ? <Space wrap><Button onClick={() => setAction("recalculate")}>Tính lại</Button><Button onClick={() => setAction("adjust")}>Điều chỉnh</Button><Button onClick={() => setAction("carry")}>Chuyển phép</Button><Button type="primary" onClick={() => setAction("advance")}>Ứng phép</Button></Space> : undefined}>
     {detail.isLoading ? <div className="workspace-loading"><Spin /> Đang tải quỹ phép…</div> : detail.isError || !balance ? <Alert type="error" showIcon message="Không tải được quỹ phép" description={detail.isError ? errorMessage(detail.error) : undefined} /> : <Tabs items={[

@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, InternalServerErrorException } from "@nestjs/common";
-import { Prisma, ShiftPlanStatus } from "@prisma/client";
+import { Prisma, ShiftPlanStatus, SitePolicyKey } from "@prisma/client";
 import { AuditService } from "../audit/audit.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { businessDate } from "../auth/business-date";
@@ -29,6 +29,17 @@ export function date(value: string) {
   const parsed = new Date(value + "T00:00:00Z");
   if (!Number.isFinite(parsed.getTime()) || key(parsed) !== value) throw new BadRequestException("Ngày phân ca không hợp lệ.");
   return parsed;
+}
+const vn = (value: Date) => key(value).split("-").reverse().join("/");
+const PLAN_STATUS: Record<string, string> = { DRAFT: "Nháp", PENDING: "Chờ duyệt", APPROVED: "Đã duyệt", RETURNED: "Trả lại" };
+const PLAN_HINT: Record<string, string> = { DRAFT: "sửa hoặc hủy lịch nháp đó trước", PENDING: "chờ Quản đốc xử lý hoặc hủy lịch đó", APPROVED: "bỏ ngày này khỏi lịch đang lập, hoặc dùng Đổi ca" };
+/** Kỳ công suy ra từ ngày chốt công (kỳ kết thúc ngày `cutoff` của tháng, ngày lớn hơn số ngày của tháng thì lấy ngày cuối tháng). */
+function cutoffPeriod(day: Date, cutoff: number) {
+  const end = (year: number, month: number) => new Date(Date.UTC(year, month, Math.min(cutoff, new Date(Date.UTC(year, month + 1, 0)).getUTCDate())));
+  const year = day.getUTCFullYear(), month = day.getUTCMonth();
+  const to = day <= end(year, month) ? end(year, month) : end(year, month + 1);
+  const from = new Date(end(to.getUTCFullYear(), to.getUTCMonth() - 1).getTime() + DAY);
+  return { from, to };
 }
 function minute(time: string) { const [h, m] = time.split(":").map(Number); return h * 60 + m; }
 export function ancestors(unitId: string, versions: Array<{ orgUnitId: string; parentId: string | null }>) {
@@ -208,9 +219,48 @@ export class ShiftsService {
     }
   }
 
+  /**
+   * Một lịch ca phải nằm trọn trong một kỳ công (mặc định 26 → 25). Ngày thuộc kỳ đã tạo cho tổ hoặc đơn vị cha thì theo kỳ
+   * đó; ngày chưa có kỳ thì theo chính sách ngày chốt công của cơ sở. Lịch vắt qua ranh giới kỳ sẽ bị đóng băng cả phần kỳ sau
+   * khi kỳ trước khóa, nên phải tách thành hai lịch.
+   */
+  async assertSinglePeriod(db: Db, unitId: string, dates: Date[]) {
+    const days = [...new Set(dates.map(key))].sort();
+    if (days.length < 2) return;
+    const from = date(days[0]), to = date(days[days.length - 1]);
+    const overlapping = { effectiveFrom: { lte: to }, OR: [{ effectiveTo: null }, { effectiveTo: { gte: from } }] };
+    const [tree, periods, policies] = await Promise.all([
+      db.orgUnitVersion.findMany({ where: overlapping, select: { orgUnitId: true, parentId: true, effectiveFrom: true, effectiveTo: true } }),
+      db.businessPeriod.findMany({ where: { periodType: "ATTENDANCE", dateFrom: { lte: to }, dateTo: { gte: from } }, select: { id: true, code: true, scopeOrgUnitId: true, dateFrom: true, dateTo: true } }),
+      db.sitePolicy.findMany({ where: { policyKey: SitePolicyKey.CUTOFF_DAY, ...overlapping }, select: { orgUnitId: true, value: true, effectiveFrom: true, effectiveTo: true } }),
+    ]);
+    const active = (row: { effectiveFrom: Date; effectiveTo: Date | null }, day: Date) => row.effectiveFrom <= day && (!row.effectiveTo || row.effectiveTo >= day);
+    const periodOf = (day: Date) => {
+      const chain = ancestors(unitId, tree.filter(v => active(v, day)));
+      const period = periods.find(p => chain.has(p.scopeOrgUnitId) && p.dateFrom <= day && p.dateTo >= day);
+      if (period) return { key: "P:" + period.id, label: "kỳ " + period.code + " (" + vn(period.dateFrom) + "–" + vn(period.dateTo) + ")" };
+      for (const id of chain) {
+        const policy = policies.find(p => p.orgUnitId === id && active(p, day));
+        if (!policy) continue;
+        const range = cutoffPeriod(day, policy.value);
+        return { key: "C:" + key(range.from) + ":" + key(range.to), label: "kỳ " + vn(range.from) + "–" + vn(range.to) + " (chưa tạo)" };
+      }
+      return null;
+    };
+    let first: { day: Date; key: string; label: string } | undefined;
+    for (const day of days.map(date)) {
+      const period = periodOf(day);
+      if (!period) continue;
+      if (!first) { first = { day, ...period }; continue; }
+      if (period.key !== first.key)
+        throw new ConflictException("Lịch ca phải nằm trọn trong một kỳ công. Ngày " + vn(first.day) + " thuộc " + first.label + ", còn ngày " + vn(day) + " thuộc " + period.label + "; tách thành hai lịch, mỗi kỳ một lịch.");
+    }
+  }
+
   /** `ignoreScheduleIds` leaves out rows being replaced (a swap re-checks its new shift against everything else). */
   async validate(db: Db, user: AuthUser, unitId: string, lines: Line[], permission: string, ignorePlanId?: string, ignoreScheduleIds: string[] = []) {
     await this.assertOpenDates(db, unitId, lines.map(l => l.workDate));
+    await this.assertSinglePeriod(db, unitId, lines.map(l => l.workDate));
     const { current, dated } = await this.unitScope(user, permission, unitId, lines.map(l => l.workDate), db);
     const ids = [...new Set(lines.map(l => l.employeeId))].sort();
     // Transfers lock the same rows; stable order avoids multi-person deadlocks.
@@ -221,7 +271,8 @@ export class ShiftsService {
     }
     const from = new Date(Math.min(...lines.map(l => l.workDate.getTime())) - 7 * DAY);
     const to = new Date(Math.max(...lines.map(l => l.workDate.getTime())) + 7 * DAY);
-    const others = await db.shiftSchedule.findMany({ where: { employeeId: { in: ids }, workDate: { gte: from, lte: to }, plan: { status: { in: ["DRAFT", "PENDING", "APPROVED"] }, ...(ignorePlanId ? { id: { not: ignorePlanId } } : {}) }, ...(ignoreScheduleIds.length ? { id: { notIn: ignoreScheduleIds } } : {}) }, include: { plan: { select: { teamOrgUnitId: true } } } });
+    const others = await db.shiftSchedule.findMany({ where: { employeeId: { in: ids }, workDate: { gte: from, lte: to }, plan: { status: { in: ["DRAFT", "PENDING", "APPROVED"] }, ...(ignorePlanId ? { id: { not: ignorePlanId } } : {}) }, ...(ignoreScheduleIds.length ? { id: { notIn: ignoreScheduleIds } } : {}) }, include: { plan: { select: { teamOrgUnitId: true, title: true, status: true } } } });
+    const people = new Map((await db.employee.findMany({ where: { id: { in: ids } }, select: { id: true, code: true, fullName: true } })).map(e => [e.id, e.code + " · " + e.fullName]));
     const definitions = await db.shiftDefinition.findMany({ where: { id: { in: [...new Set(lines.map(l => l.shiftId))] } } });
 
     const tree = await db.orgUnitVersion.findMany({ where: { effectiveFrom: { lte: to }, OR: [{ effectiveTo: null }, { effectiveTo: { gte: from } }] }, include: { orgUnit: true, site: true } });
@@ -248,27 +299,37 @@ export class ShiftsService {
       const policyKey = line.plan.teamOrgUnitId + ":" + key(line.workDate);
       if (!otherPolicies.has(policyKey)) otherPolicies.set(policyKey, await this.policy(db, line.plan.teamOrgUnitId, line.workDate, { versions: tree.filter(v => v.effectiveFrom <= line.workDate && (!v.effectiveTo || v.effectiveTo >= line.workDate)) }));
     }
-    const byEmployee = new Map<string, Array<Line & { own: boolean; policy: Policy }>>();
-    for (const line of others) { const rows = byEmployee.get(line.employeeId) ?? []; rows.push({ ...line, own: false, policy: otherPolicies.get(line.plan.teamOrgUnitId + ":" + key(line.workDate))! }); byEmployee.set(line.employeeId, rows); }
+    type Row = Line & { own: boolean; policy: Policy; plan?: { title: string; status: string } };
+    const byEmployee = new Map<string, Row[]>();
+    const where = (row: Row) => row.own ? "lịch đang lập" : "lịch \"" + row.plan!.title + "\" (" + (PLAN_STATUS[row.plan!.status] ?? row.plan!.status) + ")";
+    for (const line of others) { const rows = byEmployee.get(line.employeeId) ?? []; rows.push({ ...line, own: false, policy: otherPolicies.get(line.plan.teamOrgUnitId + ":" + key(line.workDate))!, plan: line.plan }); byEmployee.set(line.employeeId, rows); }
     for (const line of lines) { const rows = byEmployee.get(line.employeeId) ?? []; rows.push({ ...line, own: true, policy: policyByDay.get(key(line.workDate))! }); byEmployee.set(line.employeeId, rows); }
     for (const rows of byEmployee.values()) {
       rows.sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
-      const weeks = new Map<string, { minutes: number; limit: number; own: boolean }>();
+      const weeks = new Map<string, { minutes: number; limit: number; own: boolean; monday: Date }>();
       for (let i = 0; i < rows.length; i++) {
         const line = rows[i], previous = rows[i - 1];
         if (previous && (line.own || previous.own)) {
           const gap = (line.startAt.getTime() - previous.endAt.getTime()) / MINUTE;
-          if (gap < 0 || key(line.workDate) === key(previous.workDate)) throw new ConflictException("Lịch chồng lấn hoặc nhân sự đã có ca trong ngày công.");
+          const who = people.get(line.employeeId) ?? "Nhân sự";
+          const other = line.own ? previous : line;
+          if (gap < 0 || key(line.workDate) === key(previous.workDate)) {
+            const hint = other.own ? "" : PLAN_HINT[other.plan!.status] ? "; " + PLAN_HINT[other.plan!.status] : "";
+            throw new ConflictException(other.own
+              ? "Lịch chồng lấn: " + who + " có hai ca trùng giờ ngày " + vn(previous.workDate) + " và " + vn(line.workDate) + " trong lịch đang lập."
+              : "Lịch chồng lấn: " + who + " đã có ca ngày " + vn(other.workDate) + " trong " + where(other) + ", trùng với ca ngày " + vn((line.own ? line : previous).workDate) + " của lịch đang lập" + hint + ".");
+          }
           const rest = Math.max(line.policy.rest, previous.policy.rest);
-          if (gap < rest) throw new ConflictException("Không đủ thời gian nghỉ chuyển ca (ít nhất " + rest / 60 + " giờ).");
+          if (gap < rest) throw new ConflictException("Không đủ thời gian nghỉ chuyển ca: " + who + " chỉ nghỉ " + Math.round(gap / 6) / 10 + " giờ giữa ca ngày " + vn(previous.workDate) + " (" + where(previous) + ") và ca ngày " + vn(line.workDate) + " (" + where(line) + "), tối thiểu " + rest / 60 + " giờ.");
         }
         const monday = new Date(line.workDate.getTime() - ((line.workDate.getUTCDay() + 6) % 7) * DAY);
-        const week = key(monday), bucket = weeks.get(week) ?? { minutes: 0, limit: 2880, own: false };
+        const week = key(monday), bucket = weeks.get(week) ?? { minutes: 0, limit: 2880, own: false, monday };
         bucket.minutes += line.workMinutes; bucket.own ||= line.own;
         bucket.limit = Math.min(bucket.limit, line.policy.weekly);
         weeks.set(week, bucket);
       }
-      for (const week of weeks.values()) if (week.own && week.minutes > week.limit) throw new ConflictException("Vượt giới hạn giờ làm bình thường trong tuần (tối đa " + week.limit / 60 + " giờ).");
+      for (const week of weeks.values()) if (week.own && week.minutes > week.limit)
+        throw new ConflictException("Vượt giới hạn giờ làm bình thường trong tuần: " + (people.get(rows[0].employeeId) ?? "Nhân sự") + " có " + Math.round(week.minutes / 6) / 10 + " giờ trong tuần từ " + vn(week.monday) + " (tính cả các lịch khác), tối đa " + week.limit / 60 + " giờ.");
     }
   }
 

@@ -81,7 +81,7 @@ export function InsuranceRatesPanel({ canManage }: { canManage: boolean }) {
       { title: "NLĐ", dataIndex: "employeeRate", align: "right", render: percent }, { title: "DN", dataIndex: "employerRate", align: "right", render: percent },
       { title: "Trần", render: (_, row) => row.capReference === "NONE" ? "Không" : `${row.capMultiplier} × ${CAP[row.capReference]}` },
       { title: "Hiệu lực", render: (_, row) => `${row.effectiveFrom} → ${row.effectiveTo ?? "nay"}` },
-      { title: "Căn cứ", dataIndex: "legalBasis", ellipsis: true }, { title: "Nguồn", dataIndex: "status", render: value => <Tag color={value === "SIMULATION" ? "gold" : "success"}>{value === "SIMULATION" ? "Mô phỏng" : "Đã xác nhận"}</Tag> },
+      { title: "Căn cứ", dataIndex: "legalBasis" }, { title: "Nguồn", dataIndex: "status", render: value => <Tag color={value === "SIMULATION" ? "gold" : "success"}>{value === "SIMULATION" ? "Mô phỏng" : "Đã xác nhận"}</Tag> },
     ]} /></section>
     <Preview />
     {adding && <AddRate onClose={() => setAdding(false)} />}

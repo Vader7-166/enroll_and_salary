@@ -66,7 +66,9 @@ test('Attendance imports, routing and access on PostgreSQL and real HTTP', { tim
       if (approve) { p = (await ok('/shifts/plans/' + p.id + '/submit', tt, { revision: p.revision })).plan; p = (await ok('/shifts/plans/' + p.id + '/approve', qd, { revision: p.revision })).plan; }
       return p;
     }
-    await plan(people.NIGHT, ['2026-10-10', '2026-10-25', '2026-10-26']);
+    // A plan stays inside one attendance period, so the night shifts either side of the 25/26 cutoff are two plans.
+    await plan(people.NIGHT, ['2026-10-10', '2026-10-25']);
+    await plan(people.NIGHT, ['2026-10-26']);
     await plan(people.MISSING, ['2026-10-12']);
     await plan(people.HC, ['2026-10-10'], hc);
     let draft = await plan(people.WAIT, ['2026-10-14'], c, source, false);

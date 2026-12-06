@@ -29,8 +29,9 @@ const subscribeMotionPreference = (onChange: () => void) => {
 
 function Root() {
   const reducedMotion = React.useSyncExternalStore(subscribeMotionPreference, getReducedMotion);
+  // Dropdown rộng theo nội dung (tối thiểu bằng ô chọn) và không cuộn ảo, để mục dài xuống dòng thay vì bị cắt "…".
   return (
-    <ConfigProvider theme={reducedMotion ? reducedMotionTheme : theme} locale={viVN}>
+    <ConfigProvider theme={reducedMotion ? reducedMotionTheme : theme} locale={viVN} popupMatchSelectWidth={false} virtual={false}>
       <QueryClientProvider client={queryClient}>
         <App />
       </QueryClientProvider>

@@ -66,7 +66,7 @@ export function PitRulesetsPanel() {
         { title: "Mã", dataIndex: "code" }, { title: "Đối tượng", dataIndex: "subject", render: (value: TaxRuleset["subject"]) => SUBJECT[value] },
         { title: "Hiệu lực", render: (_, row) => `${row.effectiveFrom} → ${row.effectiveTo ?? "nay"}` }, { title: "Chế độ miễn", dataIndex: "exemptionMode", render: (value: TaxRuleset["exemptionMode"]) => MODE[value] },
         { title: "Thông số", render: (_, row) => <Space wrap>{row.settings.selfDeduction && <Tag>Bản thân {money(String(row.settings.selfDeduction))}</Tag>}{row.settings.dependentDeduction && <Tag>NPT {money(String(row.settings.dependentDeduction))}</Tag>}{row.settings.rate && <Tag>{Number(row.settings.rate) * 100}%</Tag>}{row.settings.threshold && <Tag>Ngưỡng {money(String(row.settings.threshold))}</Tag>}</Space> },
-        { title: "Căn cứ", dataIndex: "legalBasis", ellipsis: true },
+        { title: "Căn cứ", dataIndex: "legalBasis" },
       ]} /></section>
     <Preview />
   </div>;

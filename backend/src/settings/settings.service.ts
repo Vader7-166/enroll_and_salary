@@ -429,8 +429,26 @@ export class SettingsService {
       if (dateTo < dateFrom) throw new BadRequestException("Ngày kết thúc phải từ ngày bắt đầu trở đi.");
       const unit = await this.assertPeriodRange(user, dto.scopeOrgUnitId, dateFrom, dateTo, db);
       if (await db.businessPeriod.findFirst({ where: { code: dto.code }, select: { id: true } })) throw new ConflictException("Mã kỳ đã tồn tại.");
-      const overlap = await db.businessPeriod.findFirst({ where: { periodType: BusinessPeriodType.ATTENDANCE, scopeOrgUnitId: dto.scopeOrgUnitId, dateFrom: { lte: dateTo }, dateTo: { gte: dateFrom } }, select: { id: true } });
-      if (overlap) throw new ConflictException("Kỳ công cùng phạm vi bị chồng lấn ngày công.");
+      // Mỗi đơn vị tại mỗi ngày chỉ thuộc một kỳ công: chặn trùng với kỳ của chính đơn vị, của đơn vị cha (kỳ cấp cơ sở)
+      // và của đơn vị con (kỳ riêng một xưởng/tổ), xét theo mọi phiên bản cây tổ chức hiệu lực trong khoảng ngày.
+      const tree = await db.orgUnitVersion.findMany({ where: { effectiveFrom: { lte: dateTo }, OR: [{ effectiveTo: null }, { effectiveTo: { gte: dateFrom } }] }, select: { orgUnitId: true, parentId: true } });
+      const above = new Set<string>(), below = new Set<string>();
+      for (let cursor = [dto.scopeOrgUnitId]; cursor.length;) {
+        cursor = tree.filter((version) => cursor.includes(version.orgUnitId) && version.parentId && version.parentId !== dto.scopeOrgUnitId && !above.has(version.parentId)).map((version) => version.parentId!);
+        cursor.forEach((id) => above.add(id));
+      }
+      for (let cursor = [dto.scopeOrgUnitId]; cursor.length;) {
+        cursor = tree.filter((version) => version.parentId && cursor.includes(version.parentId) && version.orgUnitId !== dto.scopeOrgUnitId && !below.has(version.orgUnitId)).map((version) => version.orgUnitId);
+        cursor.forEach((id) => below.add(id));
+      }
+      const overlap = await db.businessPeriod.findFirst({ where: { periodType: BusinessPeriodType.ATTENDANCE, scopeOrgUnitId: { in: [dto.scopeOrgUnitId, ...above, ...below] }, dateFrom: { lte: dateTo }, dateTo: { gte: dateFrom } },
+        orderBy: { dateFrom: "asc" }, select: { code: true, dateFrom: true, dateTo: true, scopeOrgUnitId: true, scopeOrgUnit: { select: { code: true } } } });
+      if (overlap) {
+        const vn = (value: Date) => dateText(value).split("-").reverse().join("/");
+        const relation = overlap.scopeOrgUnitId === dto.scopeOrgUnitId ? "cùng phạm vi"
+          : "của đơn vị " + (above.has(overlap.scopeOrgUnitId) ? "cấp trên" : "cấp dưới") + " " + overlap.scopeOrgUnit.code;
+        throw new ConflictException("Kỳ công bị chồng lấn ngày công với kỳ " + overlap.code + " (" + vn(overlap.dateFrom) + "–" + vn(overlap.dateTo) + ") " + relation + ". Mỗi đơn vị tại mỗi ngày chỉ thuộc một kỳ công.");
+      }
       const period = await db.businessPeriod.create({ data: { code: dto.code, periodType: BusinessPeriodType.ATTENDANCE, scopeOrgUnitId: dto.scopeOrgUnitId,
         dateFrom, dateTo, cutoffDay: preview.cutoffDay, cutoffPolicyId: preview.cutoffPolicyId, status: BusinessPeriodStatus.PLANNED } });
       await this.audit.record({ actorId: user.id, entityType: "BusinessPeriod", entityId: period.id, action: "CREATE", result: "SUCCESS", newValue: serializePeriod(period, unit.name), ipAddress }, db);
