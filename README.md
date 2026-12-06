@@ -266,12 +266,16 @@ npm run demo:setup              # seed → tài khoản demo + mật khẩu chun
 npm run demo:flow               # cơ sở demo NM-HD (2 tổ, 16 người): chấm công + OT → TT/QĐ chốt → KT khóa → tính lương → phiếu lương
 # npm run demo:flow -- --until attendance                   (dừng sau bước chấm công để bấm tay các bước sau)
 # npm run demo:flow -- --until lock                         (khóa kỳ công, tạo sẵn kỳ lương: KT bấm tính lương khi demo)
+npm run demo:reset              # xóa dữ liệu nghiệp vụ NM-HD (kỳ công, lịch ca, OT, chấm công, kỳ/bảng/phiếu lương) để chạy lại demo:flow
+# npm run demo:reset -- --dry-run                           (chỉ liệt kê số dòng sẽ xóa theo bảng)
 ```
 
 `npm run demo:flow` dựng trọn luồng chấm công → OT → tính lương qua API thật cho cơ sở riêng **NM-HD** (tài khoản
 `tt.hd1`, `tt.hd2`, `qd.hd`, `kt.hd`, mật khẩu chung `DEMO_PASSWORD`). Các bước: `setup`, `attendance`, `confirm`, `lock`,
-`payroll`, `payslip`; chạy lại thì bỏ qua bước đã xong. Kỳ công đã khóa thì không mở lại được, nên muốn bấm tay từ đầu
-phải dùng CSDL mới. Giả lập chấm công (`sim:history`) bỏ qua NM-HD. Sau mọi bước, script còn chuẩn bị phần làm trực
+`payroll`, `payslip`; chạy lại thì bỏ qua bước đã xong. Kỳ công đã khóa thì không mở lại được; muốn làm lại từ đầu thì chạy
+`npm run demo:reset` rồi `npm run demo:flow`. Lệnh reset chỉ xóa dữ liệu nghiệp vụ của NM-HD (kể cả kỳ đã khóa, bằng cách
+bỏ qua trigger bất biến, nên cần superuser như cụm demo local) và file trong `.local/demo-flow`; giữ cơ cấu tổ chức, nhân sự,
+hợp đồng, phương án lương, tài khoản và nhật ký kiểm toán, không đụng tới các nhà máy khác. Giả lập chấm công (`sim:history`) bỏ qua NM-HD. Sau mọi bước, script còn chuẩn bị phần làm trực
 tiếp: một đề xuất OT ngày mai đang chờ `qd.hd` duyệt và file máy chấm công `.local/demo-flow/may-cham-cong-NM-HD-*.csv`
 cho kỳ sau, phủ mọi ca (thứ Hai–thứ Bảy) đã kết thúc tính đến lúc chạy. Khi demo, tổ trưởng **Sao chép lịch kỳ trước**
 cho cả kỳ sau rồi nhập file này; chạy lại script sáng hôm demo để file phủ tới hôm đó, nếu không các ngày sau file thành vắng mặt.
