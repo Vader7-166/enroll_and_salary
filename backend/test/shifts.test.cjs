@@ -57,7 +57,7 @@ test('Shift scheduling on isolated PostgreSQL and HTTP API', { timeout: 120000 }
     const company = context.units.find(u => u.code === 'COMPANY');
     const site = context.units.find(u => u.code === 'NM-BN');
     const fixtures = {};
-    for (const code of ['NIGHT', 'WEEK', 'RACE', 'MEMBER', 'TRANSFER', 'LOCK', 'POLICY']) fixtures[code] = (await ok('/employees', kt, { code: 'SHIFT-' + code, fullName: 'Nhân sự kiểm chứng ca ' + code, gender: 'OTHER', dob: '1985-01-01', hireDate: '2026-01-01', orgUnitId: source.id })).employee;
+    for (const code of ['NIGHT', 'WEEK', 'RACE', 'MEMBER', 'TRANSFER', 'LOCK', 'POLICY', 'PERIOD']) fixtures[code] = (await ok('/employees', kt, { code: 'SHIFT-' + code, fullName: 'Nhân sự kiểm chứng ca ' + code, gender: 'OTHER', dob: '1985-01-01', hireDate: '2026-01-01', orgUnitId: source.id })).employee;
     const foreign = (await ok('/employees', kt, { code: 'SHIFT-FOREIGN', fullName: 'Nhân sự tổ khác', gender: 'OTHER', dob: '1985-01-01', hireDate: '2026-01-01', orgUnitId: other.id })).employee;
     const shiftInput = { orgUnitId: company.id, code: 'A', name: 'Ca sáng', kind: 'DAY', startTime: '06:00', endTime: '14:00', crossesMidnight: false, breakStartOffset: 240, breakMinutes: 30, paidBreak: true };
     let a, c, evening, plan;
@@ -199,6 +199,33 @@ test('Shift scheduling on isolated PostgreSQL and HTTP API', { timeout: 120000 }
       assert.equal((await ok('/shifts/plans/' + draft.id, tt)).plan.entries[0].workDate, '2027-02-20');
       assert.equal((await request('/shifts/plans', tt, payload(fixtures.LOCK.id, ['2027-02-25'], c.id))).status, 409);
       assert.equal((await request('/shifts/plans', tt, payload(fixtures.LOCK.id, ['2027-01-31'], c.id))).status, 201);
+    });
+    await t.test('A plan stays inside one attendance period; conflicts name the person, date and other plan; parent/child periods cannot overlap', async () => {
+      const crossing = await request('/shifts/plans', tt, payload(fixtures.PERIOD.id, ['2027-03-25', '2027-03-26']));
+      assert.equal(crossing.status, 409);
+      assert.match(crossing.body.message, /nằm trọn trong một kỳ công\. Ngày 25\/03\/2027 thuộc kỳ 26\/02\/2027–25\/03\/2027 \(chưa tạo\), còn ngày 26\/03\/2027 thuộc kỳ 26\/03\/2027–25\/04\/2027/);
+      const first = (await ok('/shifts/plans', tt, { ...payload(fixtures.PERIOD.id, ['2027-03-23', '2027-03-25']), title: 'Lịch tuần 4' })).plan;
+      const overlap = await request('/shifts/plans', tt, payload(fixtures.PERIOD.id, ['2027-03-25']));
+      assert.equal(overlap.status, 409);
+      assert.match(overlap.body.message, /SHIFT-PERIOD · Nhân sự kiểm chứng ca PERIOD đã có ca ngày 25\/03\/2027 trong lịch "Lịch tuần 4" \(Nháp\).*sửa hoặc hủy lịch nháp đó trước/);
+      assert.equal((await ok('/shifts/plans/' + first.id + '/submit', tt, { revision: first.revision })).plan.status, 'PENDING');
+      assert.match((await request('/shifts/plans', tt, payload(fixtures.PERIOD.id, ['2027-03-25']))).body.message, /\(Chờ duyệt\)/);
+
+      const april = (await ok('/periods', ad, { code: 'SHIFT-APR', scopeOrgUnitId: site.id, month: '2027-04', dateFrom: '2027-03-26', dateTo: '2027-04-25' })).period;
+      const created = await request('/shifts/plans', tt, payload(fixtures.PERIOD.id, ['2027-04-25', '2027-04-26']));
+      assert.equal(created.status, 409);
+      assert.match(created.body.message, /thuộc kỳ SHIFT-APR \(26\/03\/2027–25\/04\/2027\), còn ngày 26\/04\/2027 thuộc kỳ 26\/04\/2027–25\/05\/2027 \(chưa tạo\)/);
+      assert.equal((await request('/shifts/plans', tt, payload(fixtures.PERIOD.id, ['2027-03-26', '2027-04-25']))).status, 201);
+
+      const child = await request('/periods', ad, { code: 'SHIFT-APR-T1', scopeOrgUnitId: source.id, month: '2027-04', dateFrom: '2027-04-01', dateTo: '2027-04-25' });
+      assert.equal(child.status, 409);
+      assert.match(child.body.message, /kỳ SHIFT-APR \(26\/03\/2027–25\/04\/2027\) của đơn vị cấp trên NM-BN\b/);
+      assert.equal((await request('/periods', ad, { code: 'SHIFT-MAY-T2', scopeOrgUnitId: other.id, month: '2027-05', dateFrom: '2027-04-26', dateTo: '2027-05-25' })).status, 201);
+      const parent = await request('/periods', ad, { code: 'SHIFT-MAY', scopeOrgUnitId: site.id, month: '2027-05', dateFrom: '2027-04-26', dateTo: '2027-05-25' });
+      assert.equal(parent.status, 409);
+      assert.match(parent.body.message, /kỳ SHIFT-MAY-T2 .* của đơn vị cấp dưới NM-BN-D1-T2/);
+      assert.equal((await request('/periods', ad, { code: 'SHIFT-MAY-T1', scopeOrgUnitId: source.id, month: '2027-05', dateFrom: '2027-04-26', dateTo: '2027-05-25' })).status, 201, 'sibling teams may each have their own period');
+      assert.ok(april.id);
     });
   } finally {
     if (server && server.exitCode === null) { const stopped = new Promise(r => server.once('exit', r)); server.kill(); await stopped; }
