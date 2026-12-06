@@ -105,6 +105,16 @@ export class OvertimeService {
     }
   }
 
+  /**
+   * OT được tính vào kỳ công chứa ngày công của nó (BR-13), nên ngày công phải thuộc một kỳ công đã tạo (Lập kế hoạch hoặc
+   * Mở) của tổ hoặc đơn vị cấp trên thì mới được gửi và duyệt. Kỳ đã chốt/khóa do `writable` chặn riêng.
+   */
+  private async periodGap(db: Db, row: Pick<Access, "teamOrgUnitId" | "workDate">): Promise<string | null> {
+    const versions = await db.orgUnitVersion.findMany({ where: effectiveAt(row.workDate), select: { orgUnitId: true, parentId: true } });
+    const period = await db.businessPeriod.findFirst({ where: { periodType: "ATTENDANCE", scopeOrgUnitId: { in: [...parents(row.teamOrgUnitId, versions)] }, dateFrom: { lte: row.workDate }, dateTo: { gte: row.workDate } }, select: { id: true } });
+    return period ? null : "Ngày công " + key(row.workDate).split("-").reverse().join("/") + " chưa thuộc kỳ công nào của tổ: Admin cần tạo kỳ công cho tháng này trước khi gửi và duyệt OT.";
+  }
+
   private input(dto: CreateOvertimeDto) {
     const workDate = date(dto.workDate), startAt = new Date(dto.startAt), endAt = new Date(dto.endAt);
     const requestedMinutes = (endAt.getTime() - startAt.getTime()) / MINUTE;
@@ -207,6 +217,8 @@ export class OvertimeService {
       for (const y of years.values()) if (y.minutes > y.limitMinutes) blocking.add(label + ": vượt trần năm " + y.year + ".");
       employees.push({ employeeId: member.employeeId, code: label, dailyMinutes, dailyLimitMinutes, months: [...months.values()], years: [...years.values()] });
     }
+    const gap = await this.periodGap(db, row);
+    if (gap) blocking.add(gap);
     if (row.startAt <= new Date()) blocking.add("Đã đến giờ bắt đầu OT; không được gửi hoặc duyệt hồi tố.");
     return { approvable: !blocking.size, blocking: [...blocking], warnings: [...warnings], employees };
   }
@@ -263,6 +275,8 @@ export class OvertimeService {
       await this.writable(db, old);
       if (action === "SUBMIT" || action === "APPROVE") {
         await this.validate(db, user, old, permission, id);
+        const gap = await this.periodGap(db, old);
+        if (gap) throw new ConflictException(gap);
         if (old.startAt <= new Date()) throw new ConflictException("Đã đến giờ bắt đầu OT; không được gửi hoặc duyệt hồi tố.");
         const review = await this.review(db, old);
         if (action === "APPROVE" && !review.approvable) throw new ConflictException(review.blocking.join(" "));

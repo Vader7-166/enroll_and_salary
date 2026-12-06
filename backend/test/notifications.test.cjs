@@ -8,6 +8,9 @@ test('In-app notifications: role/scope recipients, read state, failure isolation
     const qdHaNam = await account('qd.hna', 'QD', 'NM-HNA-D1', 'qd.bn');
     const team = await db.orgUnit.findUniqueOrThrow({ where: { code: 'NM-BN-D1-T1' } });
     const year = new Date().getUTCFullYear() + 1;
+    // OT chỉ được gửi/duyệt khi ngày công thuộc một kỳ công đã tạo.
+    const site = await db.orgUnit.findUniqueOrThrow({ where: { code: 'NM-BN' } });
+    await ok('/periods', ad, { code: 'NT-JUN', scopeOrgUnitId: site.id, month: year + '-06', dateFrom: year + '-05-26', dateTo: year + '-06-25' });
     const workers = [];
     for (const code of ['A', 'B', 'C'])
       workers.push((await ok('/employees', kt, { code: 'NT-' + code, fullName: 'Thông báo ' + code, gender: 'OTHER', dob: '1985-01-01', hireDate: (year - 1) + '-01-01', orgUnitId: team.id })).employee);

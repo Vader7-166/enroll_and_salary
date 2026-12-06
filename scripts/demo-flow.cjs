@@ -366,7 +366,9 @@ async function pendingOvertime(ctx) {
     startAt: day + 'T17:00:00+07:00', endAt: day + 'T19:00:00+07:00', reason: 'Bổ sung sản lượng cho đơn hàng giao gấp',
     members: members.map(p => ({ employeeId: ctx.employees[p.code].id, consentReference: 'ĐỒNG-Ý-OT-' + p.code + '-' + day })) });
   if (!created.ok) { info('không tạo được đề xuất OT chờ duyệt (' + created.status + '): ' + (created.body?.message ?? '')); return; }
-  await call(TEAMS[0].tt, '/overtime/requests/' + created.body.request.id + '/submit', { revision: created.body.request.revision });
+  // OT chỉ gửi được khi ngày công thuộc một kỳ công đã tạo (ví dụ chạy ngày 25 thì ngày mai thuộc kỳ sau, có thể chưa tạo).
+  const submitted = await attempt(TEAMS[0].tt, '/overtime/requests/' + created.body.request.id + '/submit', { revision: created.body.request.revision });
+  if (!submitted.ok) { info('đề xuất OT ngày ' + day + ' để ở trạng thái nháp, chưa gửi được (' + submitted.status + '): ' + (submitted.body?.message ?? '')); return; }
   info(`đề xuất OT ngày ${day} 17–19h cho 3 người: tt.hd1 đã gửi, chờ qd.hd duyệt trên giao diện`);
 }
 
