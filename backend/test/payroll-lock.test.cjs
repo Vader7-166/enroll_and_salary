@@ -7,7 +7,7 @@ const { spawn, spawnSync } = require('node:child_process');
 const { resolve } = require('node:path');
 const { readdirSync, readFileSync, rmSync } = require('node:fs');
 const net = require('node:net');
-const { cipherText } = require('../dist/common/data-crypto.js');
+const { cipherText, plainText } = require('../dist/common/data-crypto.js');
 
 process.loadEnvFile(resolve(__dirname, '../.env'));
 const backend = resolve(__dirname, '..');
@@ -180,6 +180,22 @@ test('Payroll approval and lock on isolated PostgreSQL and real HTTP', { timeout
       const log = await history(sheet.id);
       assert.deepEqual([log.status, log.items[0].action], ['DRAFT', 'AUTO_DRAFT']);
       assert.equal(await db.payrollSnapshot.count(), 0);
+    });
+
+    await t.test('A membership recorded after calculation cannot lock stale dues; recalculation applies them', async () => {
+      sheet = await runAndWait();
+      const approved = await ok(sheetUrl(sheet.id) + '/approve', kt, { revision: sheet.revision });
+      await db.employeeSpecialStatus.create({ data: {
+        employeeId: people.B.id, statusType: 'UNION_MEMBER', effectiveFrom: date('2026-10-31'),
+        reference: 'Danh sách đoàn viên', reason: 'Kiểm thử thay đổi ngoài API', dataStatus: 'SIMULATION',
+      } });
+      const { token } = await ok('/auth/reauthenticate', kt, { password: credentials.find(a => a.username === 'kt.all').password });
+      const refused = await request(sheetUrl(sheet.id) + '/lock', kt, { revision: approved.revision, reauthToken: token });
+      assert.equal(refused.status, 409);
+      assert.equal(refused.body.code, 'PAYROLL_SOURCE_CHANGED');
+      sheet = await runAndWait();
+      const dues = await db.payrollLine.findFirstOrThrow({ where: { lineType: 'UNION_FEE', payrollEmployee: { sheetId: sheet.id, employeeId: people.B.id } } });
+      assert.equal(plainText(key, dues.amountCipher), '41000');
     });
 
     let locked;

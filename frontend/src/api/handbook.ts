@@ -23,6 +23,7 @@ export interface HandbookArticle {
   steps: string[];
   notes: string[];
   keywords: string[];
+  references?: Array<{ title: string; url: string }>;
   actions: HandbookAction[];
 }
 export interface HandbookCatalog {

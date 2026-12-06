@@ -47,6 +47,7 @@ export interface EmployeeContext {
   buckets: PayBucket[];
   bucketHash: string | null;
   contracts: ContractInfo[];
+  unionMembershipId?: string;
   previousGross: string | null;
   adjustments?: PendingAdjustment[];
   bonuses?: BonusItem[];
@@ -60,7 +61,7 @@ export interface TerminationPayItem { id: string; kind: "SEVERANCE" | "JOB_LOSS"
 export interface BenefitItem { id: string; code: string; label: string; amount: string; taxTreatment: "TAXABLE" | "NON_TAXABLE" | "EXEMPT_UP_TO_LIMIT"; exemptLimit: string | null; batchCode: string; periodCode: string }
 export interface InsuranceOutcome {
   eligible: Record<string, boolean>; reasonCode: string; insurableRaw: string | null; cp07: Violation | null;
-  lines: Array<{ kind: string; base: string; employee: string; employer: string; rateId: string | null }>; trace: Record<string, unknown>;
+  lines: Array<{ kind: string; base: string; employee: string; employer: string; rateId: string | null; sources?: SourceRef[] }>; trace: Record<string, unknown>;
 }
 export interface TaxItem { sourceRef: string; kind: string; amountPaid: string; basePortion?: string | null; eligibleAmount?: string | null; evidenceRef?: string | null }
 export interface TaxOutcome { tax: string; branch: string; rulesetId: string; rulesetCode: string; taxPeriod: string; exceptions: Array<{ code: string; sourceRef: string; message: string }>; trace: Record<string, unknown> }
@@ -268,8 +269,12 @@ export function employeeChecks(ctx: EmployeeContext, input: { totals: EmployeeRe
   const otMinutes = sum(ctx.buckets.filter(bucket => bucket.kind === "OT").map(bucket => bucket.minutes));
   if (ctx.params.otMonthMaxMinutes && otMinutes.gt(ctx.params.otMonthMaxMinutes.value)) violations.push({ code: "CP-03", severity: "BLOCKING", message: `OT ${otMinutes.div(60).toString()} giờ vượt trần tháng.`, details: { otMinutes: otMinutes.toString(), cap: ctx.params.otMonthMaxMinutes.value } });
   const ratioCap = ctx.params.deductionMaxNetRatio;
-  const base = new Money(input.totals.gross).minus(input.totals.insuranceEmployee).minus(input.totals.unionFee).minus(input.totals.tax);
-  if (ratioCap && new Money(input.totals.deductions).gt(0) && new Money(input.totals.deductions).gt(Decimal.max(0, base.times(ratioCap.value)))) violations.push({ code: "CP-04", severity: "BLOCKING", message: `Khấu trừ khác vượt ${new Money(ratioCap.value).times(100).toString()}% thu nhập sau BH và thuế; giãn khấu trừ sang các kỳ sau.`, details: { deductions: input.totals.deductions, cap: round(base.times(ratioCap.value), 0).toString(), suggestedThisPeriod: round(Decimal.max(0, base.times(ratioCap.value)), 0).toString() } });
+  if (ratioCap && new Money(input.totals.deductions).gt(0)) {
+    // Article 102(3): union dues reduce take-home pay but are not part of the statutory cap base.
+    const base = new Money(input.totals.gross).minus(input.totals.insuranceEmployee).minus(input.totals.tax);
+    const cap = Decimal.max(0, base.times(ratioCap.value)).toDecimalPlaces(ctx.params.roundingScale, Decimal.ROUND_FLOOR);
+    if (new Money(input.totals.deductions).gt(cap)) violations.push({ code: "CP-04", severity: "BLOCKING", message: `Khấu trừ khác vượt ${new Money(ratioCap.value).times(100).toString()}% thu nhập sau BH và thuế; giãn khấu trừ sang các kỳ sau.`, details: { deductions: input.totals.deductions, cap: cap.toString(), suggestedThisPeriod: cap.toString() } });
+  }
   if (new Money(input.totals.net).isNegative()) violations.push({ code: "CP-05", severity: "BLOCKING", message: "Thực lĩnh âm.", details: { net: input.totals.net } });
   const errors = ctx.attendance.days.filter(day => day.status === "ERR" && !day.correctionId);
   if (errors.length) violations.push({ code: "CP-06", severity: "BLOCKING", message: `Còn ${errors.length} ngày công lỗi chưa giải trình.`, details: { workDates: errors.map(day => day.workDate) } });
@@ -296,7 +301,7 @@ export function varianceCheck(ctx: EmployeeContext, gross: string): Violation | 
 
 /** Hash of every source an employee's result depends on; equal hashes mean equal results (TC-P06). */
 export function contextHash(ctx: EmployeeContext): string {
-  return sha256({ period: ctx.period, plan: ctx.planVersions.map(version => version.id), inputs: ctx.inputs.map(input => input.inputHash).sort(), salary: ctx.salary, units: ctx.units, attendance: ctx.attendance, buckets: ctx.bucketHash, contracts: ctx.contracts.map(contract => contract.id), params: ctx.params, components: ctx.components, ...(ctx.adjustments?.length ? { adjustments: ctx.adjustments } : {}), ...(ctx.bonuses?.length ? { bonuses: ctx.bonuses } : {}), ...(ctx.terminations?.length ? { terminations: ctx.terminations } : {}), ...(ctx.benefits?.length ? { benefits: ctx.benefits } : {}) });
+  return sha256({ period: ctx.period, plan: ctx.planVersions.map(version => version.id), inputs: ctx.inputs.map(input => input.inputHash).sort(), salary: ctx.salary, units: ctx.units, attendance: ctx.attendance, buckets: ctx.bucketHash, contracts: ctx.contracts.map(contract => contract.id), unionMembershipId: ctx.unionMembershipId, params: ctx.params, components: ctx.components, ...(ctx.adjustments?.length ? { adjustments: ctx.adjustments } : {}), ...(ctx.bonuses?.length ? { bonuses: ctx.bonuses } : {}), ...(ctx.terminations?.length ? { terminations: ctx.terminations } : {}), ...(ctx.benefits?.length ? { benefits: ctx.benefits } : {}) });
 }
 
 /** Stage 4 registry entry: bonuses are earnings before gross aggregation, never insurable here, taxed in this payment (FR-7.3.1). */
@@ -351,7 +356,7 @@ export async function calculateEmployee(ctx: EmployeeContext, hooks: Hooks): Pro
     const insurance = await hooks.insurance(insurableExtra);
     const insuranceLines: PayLine[] = [];
     for (const line of insurance.lines) {
-      if (line.kind === "UNION_FEE") { if (!new Money(line.employee).isZero()) insuranceLines.push({ lineType: "UNION_FEE", label: "Đoàn phí công đoàn", componentId: null, componentCode: null, amount: line.employee, paramCode: "UNION_FEE_RATE", trace: { base: line.base }, sources: [{ sourceType: "LEGAL_PARAMETER", sourceId: "UNION_FEE_RATE" }] }); continue; }
+      if (line.kind === "UNION_FEE") { if (!new Money(line.employee).isZero()) insuranceLines.push({ lineType: "UNION_FEE", label: "Đoàn phí công đoàn", componentId: null, componentCode: null, amount: line.employee, paramCode: "UNION_FEE_RATE", trace: { base: line.base }, sources: line.sources ?? [] }); continue; }
       if (!new Money(line.employee).isZero()) insuranceLines.push({ lineType: "INSURANCE_EMPLOYEE", label: line.kind + " (NLĐ)", componentId: null, componentCode: line.kind, amount: line.employee, trace: { base: line.base, kind: line.kind, eligibility: insurance.reasonCode }, sources: line.rateId ? [{ sourceType: "INSURANCE_RATE", sourceId: line.rateId }] : [] });
       if (!new Money(line.employer).isZero()) insuranceLines.push({ lineType: "INSURANCE_EMPLOYER", label: line.kind + " (DN)", componentId: null, componentCode: line.kind, amount: line.employer, trace: { base: line.base, kind: line.kind }, sources: line.rateId ? [{ sourceType: "INSURANCE_RATE", sourceId: line.rateId }] : [] });
     }

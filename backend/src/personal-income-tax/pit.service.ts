@@ -141,27 +141,40 @@ export class PitService {
     this.assertRole(user, "tax.read");
     const paymentDate = date(dto.paymentDate);
     let subject: TaxSubject = "RESIDENT_PROGRESSIVE", dependents = dto.dependents ?? 0, region = dto.regionCode ?? "I";
+    let siteId: string | null = null;
     if (dto.employeeId) {
       await this.assertEmployee(user, dto.employeeId, "tax.read");
       subject = (await this.subjectFor(this.prisma, dto.employeeId, paymentDate)).subject;
       dependents = dto.dependents ?? await this.profiles.eligibleDependentCount(dto.employeeId, dto.paymentDate.slice(0, 7));
-      region = (await unitSegments(this.prisma, dto.employeeId, paymentDate, paymentDate))[0]?.wageRegionCode ?? region;
+      const unit = (await unitSegments(this.prisma, dto.employeeId, paymentDate, paymentDate))[0];
+      siteId = unit?.siteId ?? null;
+      region = unit?.wageRegionCode ?? region;
     }
     const rulesets = await this.loadRulesets();
     const taxContext = engine(() => selectTaxContext({ rulesets, subject, paymentDate: dto.paymentDate, paymentDateStatus: "PROJECTED" }));
+    const scopes = siteId ? [`SITE:${siteId}`, `REGION:${region}`, "GLOBAL"] : [`REGION:${region}`, "GLOBAL"];
     const parameter = async (code: string) => {
-      const rows = await this.prisma.legalParameter.findMany({ where: { paramCode: code, subjectType: "ALL", applicationBasis: "WORK_DATE", scopeKey: { in: ["REGION:" + region, "GLOBAL"] }, ...effectiveAt(paymentDate) } });
-      return rows.find(row => row.scopeKey !== "GLOBAL")?.value ?? rows[0]?.value ?? null;
+      const rows = await this.prisma.legalParameter.findMany({ where: { paramCode: code, subjectType: "ALL", applicationBasis: "WORK_DATE", scopeKey: { in: scopes }, ...effectiveAt(paymentDate) } });
+      for (const scopeKey of scopes) {
+        const row = rows.find(row => row.scopeKey === scopeKey);
+        if (row) return row.value;
+      }
+      return null;
     };
-    const [minimum, baseSalary] = [await parameter("MIN_WAGE_MONTH_" + region), await parameter("BASE_SALARY_MONTH")];
+    const [minimum, baseSalary] = await Promise.all([parameter("MIN_WAGE_MONTH_" + region), parameter("BASE_SALARY_MONTH")]);
     const rates = await this.prisma.insuranceRate.findMany({ where: { insuranceType: { in: ["BHXH", "BHYT", "BHTN"] }, AND: [{ OR: [{ regionCode: region }, { regionCode: null }] }, effectiveAt(paymentDate)] } });
-    const insurance = (["BHXH", "BHYT", "BHTN"] as const).map(kind => rates.find(rate => rate.insuranceType === kind && rate.regionCode === region) ?? rates.find(rate => rate.insuranceType === kind && rate.regionCode === null)).filter(Boolean).map(rate => ({
-      kind: rate!.insuranceType, employeeRate: rate!.employeeRate.toString(),
-      cap: rate!.capReference === "NONE" ? null : new Decimal(String(rate!.capReference === "BASE_SALARY" ? baseSalary : minimum)).times(rate!.capMultiplier!.toString()).toString(),
-    }));
-    const net = netCalculator({ context: taxContext, dependents, insurance, insuranceFloor: minimum ? String(minimum) : null });
+    const insurance = (["BHXH", "BHYT", "BHTN"] as const).flatMap(kind => {
+      const rate = rates.find(rate => rate.insuranceType === kind && rate.regionCode === region) ?? rates.find(rate => rate.insuranceType === kind && rate.regionCode === null);
+      if (!rate) return [];
+      return [{
+        kind, employeeRate: rate.employeeRate.toString(),
+        cap: rate.capReference === "NONE" ? null : new Decimal(String(rate.capReference === "BASE_SALARY" ? baseSalary : minimum)).times(rate.capMultiplier!.toString()).toString(),
+      }];
+    });
+    const insuranceFloor = baseSalary === null ? null : String(baseSalary);
+    const net = netCalculator({ context: taxContext, dependents, insurance, insuranceFloor });
     const result = engine(() => grossUp(dto.net, net));
-    return { ...result, subject, dependents, ruleset: taxContext.ruleset.code, insurance, insuranceFloor: minimum ? String(minimum) : null };
+    return { ...result, subject, dependents, ruleset: taxContext.ruleset.code, insurance, insuranceFloor };
   }
 
   private detail(result: Awaited<ReturnType<PitService["calculate"]>>) {

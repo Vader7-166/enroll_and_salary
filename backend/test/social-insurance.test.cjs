@@ -91,7 +91,7 @@ test('Social insurance on isolated PostgreSQL and real HTTP', { timeout: 300000 
     });
 
     await t.test('A new version closes the open one; missing basis and overlaps are refused', async () => {
-      const body = { insuranceType: 'BHXH', employeeRate: '0.08', employerRate: '0.175', floorRegionalMinimum: true, capReference: 'BASE_SALARY', capMultiplier: '20', status: 'SIMULATION', effectiveFrom: '2027-01-01' };
+      const body = { insuranceType: 'BHXH', employeeRate: '0.08', employerRate: '0.175', capReference: 'BASE_SALARY', capMultiplier: '20', status: 'SIMULATION', effectiveFrom: '2027-01-01' };
       const missing = await request('/social-insurance/rates', kt, body);
       assert.equal(missing.status, 400); assert.equal(missing.body.code, 'INSURANCE_LEGAL_BASIS_REQUIRED');
       const added = await ok('/social-insurance/rates', kt, { ...body, legalBasis: 'Văn bản mô phỏng 2027' });
@@ -103,17 +103,33 @@ test('Social insurance on isolated PostgreSQL and real HTTP', { timeout: 300000 
       await assert.rejects(db.insuranceRate.update({ where: { id: rows[0].id }, data: { employeeRate: '0.1' } }), /immutable/);
     });
 
-    await t.test('Standard employee: 800k / 150k / 100k, KPCĐ and union fee with parameter trace', async () => {
-      const result = await preview(await person('STD'));
+    await t.test('Only an active union member pays 0.5%; expired, future and missing memberships pay no dues', async () => {
+      const employee = await person('STD');
+      const url = '/employees/' + employee.id + '/payroll-profile/special-statuses';
+      const result = await preview(employee);
       assert.equal(result.eligibility.reasonCode, 'ELIGIBLE');
-      assert.deepEqual(shares(result), { BHXH: [800000, 1750000], BHYT: [150000, 300000], BHTN: [100000, 100000], KPCD: [0, 200000], UNION_FEE: [100000, 0] });
+      assert.deepEqual(shares(result), { BHXH: [800000, 1750000], BHYT: [150000, 300000], BHTN: [100000, 100000], KPCD: [0, 200000] });
       assert.equal(result.cp07, null);
-      assert.equal(result.salary.floor, '5310000');
-      assert.equal(result.salary.perKind.BHXH.cap, '46800000');
-      assert.equal(result.parameters.regionalMinimum.value, '5310000');
+      const status = { statusType: 'UNION_MEMBER', reference: 'Danh sách đoàn viên', reason: 'Kiểm thử', dataStatus: 'SIMULATION' };
+      await ok(url, kt, { ...status, effectiveFrom: '2026-09-01', effectiveTo: '2026-10-30' });
+      await ok(url, kt, { ...status, effectiveFrom: '2026-11-30', effectiveTo: '2026-11-30' });
+      assert.equal(shares(await preview(employee)).UNION_FEE, undefined);
+      assert.deepEqual(shares(await preview(employee, '2026-11')).UNION_FEE, [50000, 0]);
+      assert.equal(shares(await preview(employee, '2026-12')).UNION_FEE, undefined);
     });
 
-    await t.test('Floor with trained addon and non-insurable decision components', async () => {
+    await t.test('July raises BHXH/BHYT caps and the member dues ceiling without changing June or BHTN', async () => {
+      const employee = await person('HIGH', { salary: '60000000' });
+      await ok('/employees/' + employee.id + '/payroll-profile/special-statuses', kt, { statusType: 'UNION_MEMBER', reference: 'Danh sách đoàn viên', reason: 'Kiểm thử', dataStatus: 'SIMULATION', effectiveFrom: '2026-06-01' });
+      const june = await preview(employee, '2026-06');
+      const july = await preview(employee, '2026-07');
+      assert.deepEqual([june, july].map(row => [row.salary.floor, row.salary.perKind.BHXH.value, row.salary.perKind.BHYT.value, row.salary.perKind.BHTN.value, shares(row).UNION_FEE[0]]), [
+        ['2340000', '46800000', '46800000', '60000000', 234000],
+        ['2530000', '50600000', '50600000', '60000000', 253000],
+      ]);
+    });
+
+    await t.test('Vocational training does not raise the BHXH floor, and meal allowances remain excluded', async () => {
       const low = await person('LOW', { salary: '4000000' });
       await db.employeeSpecialStatus.create({ data: { employeeId: low.id, statusType: 'VOCATIONAL_TRAINED', reference: 'Chứng chỉ nghề', reason: 'Kiểm thử', dataStatus: 'SIMULATION', effectiveFrom: date('2026-01-01') } });
       const component = await db.salaryComponent.create({ data: { orgUnitId: unit('COMPANY').id, code: 'BH_AN_CA_' + tag, versions: { create: { name: 'Hỗ trợ ăn ca', componentType: 'EARNING', active: true, isInsurable: false, taxClassification: 'CONDITIONAL', isOtBase: false, isProrated: false, displayOrder: 10, status: 'SIMULATION', classificationBasis: 'Kiểm thử', decisionReference: 'KT', reason: 'Kiểm thử', effectiveFrom: date('2026-01-01'), createdById: ktActor.id } } } });
@@ -121,8 +137,8 @@ test('Social insurance on isolated PostgreSQL and real HTTP', { timeout: 300000 
       const result = await preview(low);
       assert.equal(result.salary.raw, '4000000');
       assert.deepEqual(result.salary.excluded, [{ code: 'BH_AN_CA_' + tag, amount: '700000.00' }]);
-      assert.equal(result.salary.perKind.BHXH.value, '5681700');
-      assert.equal(result.salary.perKind.BHXH.floorApplied, true);
+      assert.equal(result.salary.perKind.BHXH.value, '4000000');
+      assert.equal(result.salary.perKind.BHXH.floorApplied, false);
     });
 
     await t.test('Participation reasons: short contract, unpaid leave ≥ 14 days, retiree', async () => {

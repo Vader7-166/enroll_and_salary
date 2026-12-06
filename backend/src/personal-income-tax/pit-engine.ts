@@ -1,4 +1,5 @@
 import Decimal from "decimal.js";
+import { insuranceBases, type InsuranceKind } from "../social-insurance/insurance-engine";
 
 // Pure PIT math (06 §7–8; BR-52…56). Rulesets, norms and deductions always arrive as resolved inputs.
 const Money = Decimal.clone({ precision: 60, rounding: Decimal.ROUND_HALF_UP });
@@ -160,15 +161,16 @@ export function grossUp(targetNet: string, netFromGross: (gross: Decimal) => Dec
   throw new PitError("GROSS_UP_NOT_CONVERGED", "Không tìm được GROSS với sai số ≤ 1 đồng sau " + maxIterations + " vòng.");
 }
 
-/** NET of a monthly time-salary gross: insurance per kind clamped to [floor, cap] then the context's PIT branch. */
-export function netCalculator(input: { context: TaxContext; dependents: number; insurance: Array<{ kind: string; employeeRate: string; cap: string | null }>; insuranceFloor: string | null }) {
+/** NET of a monthly time-salary gross using the payroll insurance bases and the context's PIT branch. */
+export function netCalculator(input: { context: TaxContext; dependents: number; insurance: Array<{ kind: InsuranceKind; employeeRate: string; cap: string | null }>; insuranceFloor: string | null }) {
+  const caps: Partial<Record<InsuranceKind, string | null>> = {};
+  for (const line of input.insurance) caps[line.kind] = line.cap;
   return (gross: Decimal): Decimal => {
     const g = new Money(gross);
+    const bases = insuranceBases(g, input.insuranceFloor, caps);
     let insurance = new Money(0);
     for (const line of input.insurance) {
-      let base = input.insuranceFloor ? Decimal.max(g, input.insuranceFloor) : g;
-      if (line.cap) base = Decimal.min(base, line.cap);
-      insurance = insurance.plus(new Money(base).times(line.employeeRate).toDecimalPlaces(0, Decimal.ROUND_HALF_UP));
+      insurance = insurance.plus(new Money(bases[line.kind]).times(line.employeeRate).toDecimalPlaces(0, Decimal.ROUND_HALF_UP));
     }
     const result = withhold(input.context, [{ sourceRef: "gross", kind: "SALARY", amountPaid: g.toString() }], null, { insurance: insurance.toString(), dependents: input.dependents }, { commitment: false, voluntaryRequest: false });
     return g.minus(insurance).minus(result.tax);

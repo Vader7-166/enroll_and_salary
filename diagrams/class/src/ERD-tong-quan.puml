@@ -1,0 +1,365 @@
+@startuml ERD_HRTP_Tong_Quan
+!pragma layout smetana
+
+' ERD vật lý rút gọn từ backend/prisma/schema.prisma.
+' Chỉ thể hiện các bảng, trường và khóa ngoại chính của luồng công – lương.
+left to right direction
+hide circle
+skinparam backgroundColor White
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 12
+skinparam nodesep 22
+skinparam ranksep 35
+skinparam class {
+  BackgroundColor White
+  BorderColor #64748B
+  FontColor #172033
+}
+skinparam ArrowColor #64748B
+skinparam package {
+  BorderColor #94A3B8
+  FontColor #172033
+  FontStyle bold
+}
+
+title HRTP — Mô hình thực thể liên kết tổng quan (R1)
+
+package "1. Tổ chức, nhân sự và phân quyền" as to_chuc #EFF6FF {
+  entity "wage_region" as wage_region {
+    * code : varchar <<PK>>
+    --
+    * name : varchar
+  }
+  entity "site" as site {
+    * id : uuid <<PK>>
+    --
+    * code : varchar <<UQ>>
+    * name : varchar
+    * wage_region_code : varchar <<FK>>
+  }
+  entity "org_unit" as org_unit {
+    * id : uuid <<PK>>
+    --
+    * code : varchar <<UQ>>
+  }
+  entity "org_unit_version" as org_unit_version {
+    * id : uuid <<PK>>
+    --
+    * org_unit_id : uuid <<FK>>
+    parent_id : uuid <<FK>>
+    site_id : uuid <<FK>>
+    * unit_type : enum
+    * effective_from : date
+    effective_to : date
+  }
+  entity "employee" as employee {
+    * id : uuid <<PK>>
+    --
+    * code : varchar <<UQ>>
+    * full_name : varchar
+    * status : enum
+  }
+  entity "org_assignment" as org_assignment {
+    * id : uuid <<PK>>
+    --
+    * employee_id : uuid <<FK>>
+    * org_unit_id : uuid <<FK>>
+    * is_primary : boolean
+    * effective_from : date
+    effective_to : date
+  }
+  entity "employment_contract" as employment_contract {
+    * id : uuid <<PK>>
+    --
+    * employee_id : uuid <<FK>>
+    * number : varchar
+    * start_date : date
+    end_date : date
+    * salary_cipher : text
+  }
+  entity "user_account" as user_account {
+    * id : uuid <<PK>>
+    --
+    * username : varchar <<UQ>>
+    employee_id : uuid <<FK>>
+    * status : enum
+  }
+  entity "role" as role {
+    * code : enum <<PK>>
+    --
+    * name : varchar
+  }
+  entity "role_assignment" as role_assignment {
+    * id : uuid <<PK>>
+    --
+    * user_account_id : uuid <<FK>>
+    * role_code : enum <<FK>>
+    * scope_org_unit_id : uuid <<FK>>
+    * effective_from : date
+    effective_to : date
+  }
+}
+
+package "2. Ca, chấm công, OT và nghỉ phép" as cham_cong #F0FDF4 {
+  entity "shift_definition" as shift_definition {
+    * id : uuid <<PK>>
+    --
+    * code : varchar
+    * start_time : varchar
+    * end_time : varchar
+    * crosses_midnight : boolean
+  }
+  entity "shift_plan" as shift_plan {
+    * id : uuid <<PK>>
+    --
+    * team_org_unit_id : uuid <<FK>>
+    * title : varchar
+    * status : enum
+  }
+  entity "shift_schedule" as shift_schedule {
+    * id : uuid <<PK>>
+    --
+    * plan_id : uuid <<FK>>
+    * employee_id : uuid <<FK>>
+    * shift_id : uuid <<FK>>
+    * work_date : date
+  }
+  entity "business_period" as business_period {
+    * id : uuid <<PK>>
+    --
+    * code : varchar <<UQ>>
+    * scope_org_unit_id : uuid <<FK>>
+    * date_from : date
+    * date_to : date
+    * status : enum
+  }
+  entity "attendance_import" as attendance_import {
+    * id : uuid <<PK>>
+    --
+    * site_id : uuid <<FK>>
+    * reference_period_id : uuid <<FK>>
+    * file_hash : char
+    * status : varchar
+  }
+  entity "raw_punch" as raw_punch {
+    * id : uuid <<PK>>
+    --
+    * batch_id : uuid <<FK>>
+    * employee_id : uuid <<FK>>
+    * punched_at : timestamptz
+    * direction : varchar
+  }
+  entity "daily_attendance" as daily_attendance {
+    * id : uuid <<PK>>
+    --
+    * schedule_id : uuid <<FK, UQ>>
+    * period_id : uuid <<FK>>
+    check_in_id : uuid <<FK>>
+    check_out_id : uuid <<FK>>
+    * work_date : date
+    * work_units : numeric
+  }
+  entity "overtime_request" as overtime_request {
+    * id : uuid <<PK>>
+    --
+    * work_date : date
+    * status : enum
+  }
+  entity "overtime_member" as overtime_member {
+    * id : uuid <<PK>>
+    --
+    * request_id : uuid <<FK>>
+    * employee_id : uuid <<FK>>
+    * consent_reference : varchar
+  }
+  entity "overtime_actual" as overtime_actual {
+    * id : uuid <<PK>>
+    --
+    * employee_id : uuid <<FK>>
+    * period_id : uuid <<FK>>
+    * work_date : date
+    * eligible_minutes : numeric
+  }
+  entity "leave_request" as leave_request {
+    * id : uuid <<PK>>
+    --
+    * employee_id : uuid <<FK>>
+    * date_from : date
+    * date_to : date
+    * status : varchar
+  }
+  entity "attendance_period_lock_event" as attendance_lock {
+    * id : uuid <<PK>>
+    --
+    * period_id : uuid <<FK>>
+    * action : enum
+    * source_hash : char
+    * snapshot : jsonb
+  }
+}
+
+package "3. Tiền lương, bảo hiểm, thuế và phiếu lương" as tien_luong #FFFBEB {
+  entity "payroll_period" as payroll_period {
+    * id : uuid <<PK>>
+    --
+    * code : varchar <<UQ>>
+    * site_org_unit_id : uuid <<FK>>
+    * date_from : date
+    * date_to : date
+    expected_payment_date : date
+    * status : enum
+  }
+  entity "payroll_run" as payroll_run {
+    * id : uuid <<PK>>
+    --
+    * payroll_period_id : uuid <<FK>>
+    * status : enum
+    * attendance_locks : jsonb
+    source_hash : char
+  }
+  entity "payroll_sheet" as payroll_sheet {
+    * id : uuid <<PK>>
+    --
+    * payroll_period_id : uuid <<FK, UQ>>
+    last_run_id : uuid <<FK>>
+    * status : enum
+  }
+  entity "payroll_employee" as payroll_employee {
+    * id : uuid <<PK>>
+    --
+    * sheet_id : uuid <<FK>>
+    * employee_id : uuid <<FK>>
+    * status : enum
+    * net_pay_cipher : text
+  }
+  entity "payroll_line" as payroll_line {
+    * id : uuid <<PK>>
+    --
+    * payroll_employee_id : uuid <<FK>>
+    * line_no : integer
+    * line_type : varchar
+    * amount_cipher : text
+  }
+  entity "payroll_line_input" as payroll_line_input {
+    * id : uuid <<PK>>
+    --
+    * payroll_line_id : uuid <<FK>>
+    * source_type : varchar
+    * source_id : varchar
+    source_hash : char
+  }
+  entity "payroll_snapshot" as payroll_snapshot {
+    * id : uuid <<PK>>
+    --
+    * sheet_id : uuid <<FK, UQ>>
+    * content_hash : char
+    * locked_at : timestamptz
+  }
+  entity "insurance_contribution" as insurance_contribution {
+    * id : uuid <<PK>>
+    --
+    * payroll_employee_id : uuid <<FK, UQ>>
+    * contribution_month : char
+    * detail_cipher : text
+  }
+  entity "tax_withholding" as tax_withholding {
+    * id : uuid <<PK>>
+    --
+    * employee_id : uuid <<FK>>
+    payroll_period_id : uuid <<FK>>
+    * payment_date : date
+    * tax_period : char
+    * detail_cipher : text
+  }
+  entity "payslip" as payslip {
+    * id : uuid <<PK>>
+    --
+    * payroll_employee_id : uuid <<FK>>
+    * snapshot_hash : char
+    * status : enum
+    * issued_at : timestamptz
+  }
+}
+
+package "4. Tham số và kiểm toán" as kiem_soat #F5F3FF {
+  entity "legal_parameter" as legal_parameter {
+    * id : uuid <<PK>>
+    --
+    * param_code : varchar
+    * scope_key : varchar
+    * value : jsonb
+    * effective_from : date
+    effective_to : date
+    * legal_basis : text
+  }
+  entity "audit_log" as audit_log {
+    * id : bigint <<PK>>
+    --
+    actor_id : uuid <<FK>>
+    * entity_type : varchar
+    * entity_id : text
+    * action : varchar
+    * record_hash : char
+  }
+}
+
+wage_region ||--o{ site
+site |o--o{ org_unit_version
+org_unit ||--o{ org_unit_version : org_unit_id
+org_unit |o--o{ org_unit_version : parent_id
+org_unit ||--o{ org_assignment
+employee ||--o{ org_assignment
+employee ||--o{ employment_contract
+employee |o--o{ user_account
+user_account ||--o{ role_assignment
+role ||--o{ role_assignment
+org_unit ||--o{ role_assignment
+
+org_unit ||--o{ shift_plan
+shift_plan ||--o{ shift_schedule
+shift_definition ||--o{ shift_schedule
+employee ||--o{ shift_schedule
+org_unit ||--o{ business_period
+site ||--o{ attendance_import
+business_period ||--o{ attendance_import
+attendance_import ||--o{ raw_punch
+employee ||--o{ raw_punch
+shift_schedule ||--o| daily_attendance
+business_period ||--o{ daily_attendance
+raw_punch |o--o{ daily_attendance : check_in_id / check_out_id
+
+overtime_request ||--o{ overtime_member
+employee ||--o{ overtime_member
+business_period ||--o{ overtime_actual
+employee ||--o{ overtime_actual
+employee ||--o{ leave_request
+business_period ||--o{ attendance_lock
+
+org_unit ||--o{ payroll_period
+payroll_period ||--o{ payroll_run
+payroll_period ||--o| payroll_sheet
+payroll_run |o--o{ payroll_sheet : last_run_id
+payroll_sheet ||--o{ payroll_employee
+employee ||--o{ payroll_employee
+payroll_employee ||--o{ payroll_line
+payroll_line ||--o{ payroll_line_input
+payroll_sheet ||--o| payroll_snapshot
+payroll_employee ||--o| insurance_contribution
+payroll_period |o--o{ tax_withholding
+employee ||--o{ tax_withholding
+payroll_employee ||--o{ payslip
+
+user_account |o--o{ audit_log
+payroll_run ..> attendance_lock : tham chiếu khóa công qua JSON
+payroll_run ..> legal_parameter : tra theo ngày hiệu lực
+
+legend left
+  PK: khóa chính · FK: khóa ngoại · UQ: duy nhất
+  Dấu *: cột bắt buộc. Đường liền: quan hệ FK; đường chấm: phụ thuộc nghiệp vụ, không phải FK.
+  Hai FK check_in_id và check_out_id được gộp thành một cạnh vì có cùng bội số.
+  Chỉ hiển thị bảng và trường chính; không thay thế lược đồ Prisma đầy đủ.
+endlegend
+
+@enduml

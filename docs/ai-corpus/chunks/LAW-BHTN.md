@@ -1,0 +1,5 @@
+Từ 01/01/2026 áp dụng Luật Việc làm 74/2025/QH15 và Nghị định 374/2025/NĐ-CP. BHTN có trần riêng theo vùng làm việc.
+1. Đối chiếu Điều 31 để xác định diện đóng. Với người lao động Việt Nam, kiểm tra hợp đồng không xác định thời hạn hoặc từ đủ 1 tháng, điều kiện của lao động không trọn thời gian và các trường hợp loại trừ như đang hưởng lương hưu hoặc giúp việc gia đình.
+2. Với doanh nghiệp tự quyết định lương, xác định mức lương theo công việc, phụ cấp và khoản bổ sung thường xuyên, ổn định. Giới hạn căn cứ ở 20 lần lương tối thiểu tháng của vùng tại thời điểm đóng. Theo mức vùng từ 01/01/2026, trần I, II, III, IV tương ứng 106.200.000, 94.600.000, 82.800.000 và 74.000.000 đồng/tháng.
+3. Theo Điều 4 Nghị định 374, ở mức thông thường người lao động đóng 1% và doanh nghiệp đóng 1%. Ví dụ tại vùng IV, với lương thuộc căn cứ 80 triệu đồng, mỗi bên đóng 740.000 đồng. Khi tuyển mới lao động khuyết tật, đối chiếu hồ sơ và thời gian giảm phần doanh nghiệp theo Điều 5.
+4. Kiểm tra tháng tham gia khi báo tăng, báo giảm, thay đổi địa bàn hoặc giải quyết chấm dứt hợp đồng. Thời gian đã tham gia BHTN còn được dùng để xác định thời gian tính trợ cấp thôi việc, mất việc.

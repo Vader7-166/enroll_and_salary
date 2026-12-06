@@ -14,7 +14,7 @@ import { PitService } from "../personal-income-tax/pit.service";
 import { PayrollSourceEvents } from "../payroll-events/payroll-source-events.service";
 import type { Ruleset } from "../personal-income-tax/pit-engine";
 import { salaryTimeline, unitSegments } from "../salary-decisions/salary-timeline";
-import { SocialInsuranceService } from "../social-insurance/social-insurance.service";
+import { monthRange, SocialInsuranceService } from "../social-insurance/social-insurance.service";
 import { calculateEmployee, contextHash, sha256, StageError, unitWork, type ComponentFlags, type EmployeeContext, type EmployeeResult, type InputLine, type BonusItem, type BenefitItem, type TerminationPayItem, type Hooks, type PendingAdjustment, type PlanVersion, type Violation } from "./payroll-engine";
 import type { AcknowledgeDto, StartRunDto } from "./payroll.dto";
 
@@ -150,8 +150,8 @@ export class PayrollService {
     return { sourceHash: sha256({ employees: loaded.contexts.map(ctx => [ctx.employee.id, contextHash(ctx)]).sort(([left], [right]) => String(left).localeCompare(String(right))), locks: loaded.lockHashes }), paramSnapshotHash: this.paramHash(loaded) };
   }
 
-  paramHash(loaded: { params: unknown; rulesets: Ruleset[]; insuranceRateIds: string[] }) {
-    return sha256({ params: loaded.params, rulesets: loaded.rulesets.map(ruleset => ruleset.id), insuranceRates: loaded.insuranceRateIds });
+  paramHash(loaded: { params: unknown; rulesets: Ruleset[]; insuranceRateIds: string[]; insuranceParameters: unknown }) {
+    return sha256({ params: loaded.params, rulesets: loaded.rulesets.map(ruleset => ruleset.id), insuranceRates: loaded.insuranceRateIds, insuranceParameters: loaded.insuranceParameters });
   }
 
   private async loadSources(db: Db, period: PayrollPeriod, locks: Array<{ periodId: string; lockEventId: string; sourceHash: string }>, scopeIds: string[] | null, mode: "RUN" | "REPLAY" = "RUN") {
@@ -208,17 +208,40 @@ export class PayrollService {
     const lockHashes = locks.map(lock => lock.sourceHash);
     const adjustments = await this.pendingAdjustments(db, employees.map(employee => employee.id), period, mode);
     const bonuses = await this.payableBonuses(db, employees.map(employee => employee.id), period);
+    const month = to.slice(0, 7);
+    const contributionMonth = monthRange(month);
+    const monthStart = key(contributionMonth.from), monthEnd = key(contributionMonth.to);
+    const monthOverlap = { effectiveFrom: { lte: contributionMonth.to }, OR: [{ effectiveTo: null }, { effectiveTo: { gte: contributionMonth.from } }] };
+    const unionStatuses = await db.employeeSpecialStatus.findMany({
+      where: { employeeId: { in: employees.map(employee => employee.id) }, statusType: "UNION_MEMBER", ...monthOverlap },
+      select: { id: true, employeeId: true, effectiveFrom: true, effectiveTo: true },
+    });
+    const membershipByEmployee = new Map<string, typeof unionStatuses>();
+    for (const row of unionStatuses) {
+      let rows = membershipByEmployee.get(row.employeeId);
+      if (!rows) membershipByEmployee.set(row.employeeId, rows = []);
+      rows.push(row);
+    }
     const contexts: EmployeeContext[] = [];
     for (const employee of employees) {
       const salary = await salaryTimeline(db, this.key, employee.id, period.dateFrom, period.dateTo);
       const unitRows = await unitSegments(db, employee.id, period.dateFrom, period.dateTo);
+      const membership = membershipByEmployee.get(employee.id);
+      let unionMembershipId: string | undefined;
+      if (membership) {
+        const lastUnit = period.dateFrom <= contributionMonth.from && period.dateTo >= contributionMonth.to
+          ? unitRows.findLast(unit => unit.from <= monthEnd && unit.to >= monthStart)
+          : (await unitSegments(db, employee.id, contributionMonth.from, contributionMonth.to)).at(-1);
+        const asOf = lastUnit && lastUnit.to < monthEnd ? date(lastUnit.to) : contributionMonth.to;
+        unionMembershipId = membership.find(row => row.effectiveFrom <= asOf && (!row.effectiveTo || row.effectiveTo >= asOf))?.id;
+      }
       const units = [];
       for (const unit of unitRows) units.push({ ...unit, minimumMonth: unit.wageRegionCode ? await this.parameter(db, "MIN_WAGE_MONTH_" + unit.wageRegionCode, unit.siteId, unit.wageRegionCode, date(unit.from)) : null, minimumHour: unit.wageRegionCode ? await this.parameter(db, "MIN_WAGE_HOUR_" + unit.wageRegionCode, unit.siteId, unit.wageRegionCode, date(unit.from)) : null });
       const contracts = await db.employmentContract.findMany({ where: { employeeId: employee.id, status: "ACTIVE", startDate: { lte: period.dateTo }, OR: [{ endDate: null }, { endDate: { gte: period.dateFrom } }] } });
       const plan = plans.find(item => item.employeeId === employee.id);
       contexts.push({
         employee: { id: employee.id, code: employee.code, fullName: employee.fullName, hireDate: key(employee.hireDate), terminationDate: employee.terminationDate ? key(employee.terminationDate) : null },
-        period: { id: period.id, code: period.code, dateFrom: from, dateTo: to, paymentDate: period.expectedPaymentDate ? key(period.expectedPaymentDate) : null, month: to.slice(0, 7) },
+        period: { id: period.id, code: period.code, dateFrom: from, dateTo: to, paymentDate: period.expectedPaymentDate ? key(period.expectedPaymentDate) : null, month },
         planVersions: (plan?.versions ?? []).map(version => ({ id: version.id, payMode: version.payMode, status: version.status, effectiveFrom: key(version.effectiveFrom), effectiveTo: version.effectiveTo ? key(version.effectiveTo) : null, lines: version.lines as unknown as PlanVersion["lines"] })),
         components,
         inputs: inputs.filter(line => line.employeeId === employee.id).map(line => this.inputLine(line)),
@@ -226,6 +249,7 @@ export class PayrollService {
         attendance: { available: days.has(employee.id), days: (days.get(employee.id) ?? []).sort((left, right) => left.workDate.localeCompare(right.workDate)), regularMinutes: (regular.get(employee.id) ?? new Decimal(0)).toString(), lockHashes },
         buckets: buckets.get(employee.id) ?? [], bucketHash: bucketHash ? sha256(bucketHash) : null,
         contracts: contracts.map(contract => ({ id: contract.id, type: contract.type, salary: plainText(this.key, contract.salaryCipher), officialSalary: contract.officialSalaryCipher ? plainText(this.key, contract.officialSalaryCipher) : null, salaryBasis: contract.salaryBasis, startDate: key(contract.startDate), endDate: contract.endDate ? key(contract.endDate) : null })),
+        unionMembershipId,
         previousGross: previousGross.get(employee.id) ?? null,
         ...(adjustments.some(row => row.employeeId === employee.id) ? { adjustments: adjustments.filter(row => row.employeeId === employee.id).map(row => row.item) } : {}),
         ...(bonuses.some(row => row.employeeId === employee.id) ? { bonuses: bonuses.filter(row => row.employeeId === employee.id).map(row => row.item) } : {}),
@@ -234,8 +258,15 @@ export class PayrollService {
         params,
       });
     }
-    const insuranceRateIds = (await db.insuranceRate.findMany({ where: { effectiveFrom: { lte: period.dateTo }, OR: [{ effectiveTo: null }, { effectiveTo: { gte: period.dateFrom } }] }, select: { id: true }, orderBy: { id: "asc" } })).map(row => row.id);
-    return { period, contexts, rulesets, params, lockHashes, insuranceRateIds };
+    const [rates, insuranceRows] = await Promise.all([
+      db.insuranceRate.findMany({ where: monthOverlap, select: { id: true }, orderBy: { id: "asc" } }),
+      db.legalParameter.findMany({
+        where: { paramCode: { in: ["BASE_SALARY_MONTH", "UNION_FEE_RATE", "UNION_FEE_CAP"] }, applicationBasis: "WORK_DATE", subjectType: "ALL", ...monthOverlap },
+        select: { id: true, value: true, effectiveFrom: true, effectiveTo: true }, orderBy: { id: "asc" },
+      }),
+    ]);
+    const insuranceParameters = insuranceRows.map(row => [row.id, row.value, key(row.effectiveFrom > contributionMonth.from ? row.effectiveFrom : contributionMonth.from), key(row.effectiveTo && row.effectiveTo < contributionMonth.to ? row.effectiveTo : contributionMonth.to)]);
+    return { period, contexts, rulesets, params, lockHashes, insuranceRateIds: rates.map(row => row.id), insuranceParameters };
   }
 
   /** Confirmed adjustments from earlier periods not yet consumed by a locked period (FR-7.5.4); the lock marks them applied. */
@@ -343,9 +374,17 @@ export class PayrollService {
       insurance: async extra => {
         insuranceDetail = state.insuranceDetail = await this.insurance.compute(db, ctx.employee.id, ctx.period.month, extra);
         const lines = insuranceDetail.contribution?.lines ?? [];
+        const { unionRate, unionCap } = insuranceDetail.parameters;
+        const memberId = insuranceDetail.unionMembershipId;
         return { eligible: insuranceDetail.eligibility.eligible, reasonCode: insuranceDetail.eligibility.reasonCode, insurableRaw: insuranceDetail.salary?.raw ?? null,
           cp07: insuranceDetail.cp07 ? { code: "CP-07", severity: "BLOCKING", message: insuranceDetail.cp07.message, details: { missing: insuranceDetail.missing } } : null,
-          lines: lines.map(line => ({ kind: line.kind, base: line.base, employee: line.employee, employer: line.employer, rateId: line.rateId })), trace: { eligibility: insuranceDetail.eligibility, salary: insuranceDetail.salary } };
+          lines: lines.map(({ kind, base, employee, employer, rateId }) => ({ kind, base, employee, employer, rateId,
+            ...(kind === "UNION_FEE" && memberId && unionRate && unionCap ? { sources: [
+              { sourceType: "EMPLOYEE_SPECIAL_STATUS", sourceId: memberId },
+              { sourceType: "LEGAL_PARAMETER", sourceId: unionRate.id },
+              { sourceType: "LEGAL_PARAMETER", sourceId: unionCap.id },
+            ] } : {}),
+          })), trace: { eligibility: insuranceDetail.eligibility, salary: insuranceDetail.salary } };
       },
       tax: async (items, insuranceEmployee) => {
         try {

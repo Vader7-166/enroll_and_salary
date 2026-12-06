@@ -1,6 +1,6 @@
 import { PlusOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Checkbox, Descriptions, Form, Input, Modal, Select, Space, Table, Tag, Typography } from "antd";
+import { Alert, Button, Descriptions, Form, Input, Modal, Select, Space, Table, Tag, Typography } from "antd";
 import { useState } from "react";
 import { errorMessage } from "../api/client";
 import { employeeApi } from "../api/hrtp";
@@ -19,7 +19,7 @@ function AddRate({ onClose }: { onClose: () => void }) {
   const capReference = Form.useWatch("capReference", form);
   const mutation = useMutation({ mutationFn: (values: Record<string, unknown>) => socialInsuranceApi.addRate(Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined && value !== ""))), onSuccess: () => { void client.invalidateQueries({ queryKey: ["insurance-rates"] }); onClose(); } });
   return <Modal title="Thêm mức đóng BH" open onCancel={onClose} footer={null} destroyOnHidden width={620}>
-    <Form form={form} layout="vertical" initialValues={{ insuranceType: "BHXH", floorRegionalMinimum: true, capReference: "BASE_SALARY", capMultiplier: "20", status: "SIMULATION" }} onFinish={values => mutation.mutate(values)}>
+    <Form form={form} layout="vertical" initialValues={{ insuranceType: "BHXH", capReference: "BASE_SALARY", capMultiplier: "20", status: "SIMULATION" }} onFinish={values => mutation.mutate(values)}>
       <div className="form-grid">
         <Form.Item name="insuranceType" label="Loại"><Select options={["BHXH", "BHYT", "BHTN", "KPCD"].map(value => ({ value, label: value }))} /></Form.Item>
         <Form.Item name="regionCode" label="Vùng (để trống = mọi vùng)"><Select allowClear options={["I", "II", "III", "IV"].map(value => ({ value, label: "Vùng " + value }))} /></Form.Item>
@@ -30,7 +30,6 @@ function AddRate({ onClose }: { onClose: () => void }) {
         <Form.Item name="effectiveFrom" label="Hiệu lực từ" rules={[{ required: true, message: "Chọn ngày." }]}><Input type="date" /></Form.Item>
         <Form.Item name="status" label="Nguồn"><Select options={[{ value: "SIMULATION", label: "Mô phỏng" }, { value: "BUSINESS_CONFIRMED", label: "Đã xác nhận" }]} /></Form.Item>
       </div>
-      <Form.Item name="floorRegionalMinimum" valuePropName="checked"><Checkbox>Sàn bằng lương tối thiểu vùng</Checkbox></Form.Item>
       <Form.Item name="legalBasis" label="Văn bản căn cứ" rules={[{ required: true, whitespace: true, message: "Nhập văn bản căn cứ." }]}><Input /></Form.Item>
       {mutation.isError && <Alert type="error" showIcon message="Không lưu được" description={errorMessage(mutation.error)} />}
       <Space className="modal-actions"><Button onClick={onClose}>Hủy</Button><Button type="primary" htmlType="submit" loading={mutation.isPending}>Lưu</Button></Space>
@@ -58,7 +57,8 @@ function Preview() {
         { key: "elig", label: "Diện tham gia", children: <>{data.eligibility.reasons.map(reason => <Tag key={reason} color={reason === "ELIGIBLE" ? "success" : "warning"}>{REASON[reason] ?? reason}</Tag>)}</> },
         { key: "unpaid", label: "Ngày nghỉ không lương", children: data.unpaidLeaveDays },
         { key: "raw", label: "Tổng cấu phần tính BH", children: data.salary ? money(data.salary.raw) : "—" },
-        { key: "floor", label: "Sàn", children: data.salary ? money(data.salary.floor) : "—" },
+        { key: "floor", label: "Sàn BHXH", children: data.salary ? money(data.salary.floor) : "—" },
+        { key: "member", label: "Đoàn viên còn hiệu lực", children: data.unionMembershipId ? "Có" : "Không" },
       ]} />
       {data.cp07 && <Alert type="error" showIcon message={`${data.cp07.code}: ${data.cp07.message}`} description={data.missing.length ? "Thiếu: " + data.missing.join(", ") : undefined} />}
       {data.contribution && <section className="workspace-table" role="region" tabIndex={0} aria-label="Kết quả chạy thử mức đóng bảo hiểm; dùng phím mũi tên để cuộn"><Table     size="small" rowKey="kind" pagination={false} dataSource={data.contribution.lines} scroll={{ x: 600 }} columns={[
