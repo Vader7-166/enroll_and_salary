@@ -148,9 +148,9 @@ test('Payroll run on isolated PostgreSQL and real HTTP', { timeout: 300000 }, as
       assert.equal(amount('MAIN'), 1500000);
       assert.equal(amount('OT'), 187500);
       assert.equal(amount('INSURANCE_EMPLOYEE'), 1365000);
-      assert.equal(amount('UNION_FEE'), 130000);
+      assert.equal(amount('UNION_FEE'), 0);
       assert.equal(amount('TAX'), 0);
-      assert.equal(amount('NET'), 1500000 + 187500 - 1365000 - 130000);
+      assert.equal(amount('NET'), 1500000 + 187500 - 1365000);
       assert.equal(byCode.A.hourlyRate.rate, '62500');
       assert.equal(await db.insuranceContribution.count({ where: { payrollPeriodId: payrollPeriod.id } }), 2);
       const withholdings = await db.taxWithholding.findMany({ where: { payrollPeriodId: payrollPeriod.id } });
@@ -166,9 +166,8 @@ test('Payroll run on isolated PostgreSQL and real HTTP', { timeout: 300000 }, as
       assert.equal(byCode['CP-01'].violationCount, 1);
       assert.equal(byCode['CP-01'].details[0].employeeId, people.B.id);
       assert.match(byCode['CP-01'].details[0].message, /5310000/);
-      // A 3-day period still carries a full month of insurance at the regional floor, so B's net is negative.
-      assert.deepEqual(byCode['CP-05'].details.map(item => item.employeeId), [people.B.id]);
-      for (const code of ['CP-02', 'CP-03', 'CP-04', 'CP-06', 'CP-07', 'CP-08', 'CP-09']) assert.equal(byCode[code].violationCount, 0, code);
+      // CP-01 still uses the regional minimum. Insurance uses B's 5M base, leaving a positive net.
+      for (const code of ['CP-02', 'CP-03', 'CP-04', 'CP-05', 'CP-06', 'CP-07', 'CP-08', 'CP-09']) assert.equal(byCode[code].violationCount, 0, code);
       const refused = await request('/payroll/sheets/' + sheet.sheet.id + '/compliance/acknowledge', kt, { code: 'CP-01', employeeId: people.B.id, reason: 'Ghi đè' });
       assert.equal(refused.status, 400); assert.equal(refused.body.code, 'COMPLIANCE_NOT_ACKNOWLEDGEABLE');
     });

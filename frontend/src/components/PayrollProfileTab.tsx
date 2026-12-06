@@ -7,13 +7,13 @@ import { payrollProfileApi } from "../api/payroll-profile";
 import type { PayrollProfile, SpecialStatusType } from "../api/payroll-profile";
 
 const { Title, Text } = Typography;
-const STATUS_LABEL: Record<SpecialStatusType, string> = { FOREIGN_WORKER: "Người nước ngoài", PENSIONER: "Đã hưởng lương hưu", MINOR: "Lao động chưa thành niên", FEMALE: "Lao động nữ", VOCATIONAL_TRAINED: "Đã qua đào tạo nghề" };
+const STATUS_LABEL: Record<SpecialStatusType, string> = { FOREIGN_WORKER: "Người nước ngoài", PENSIONER: "Đã hưởng lương hưu", MINOR: "Lao động chưa thành niên", FEMALE: "Lao động nữ", VOCATIONAL_TRAINED: "Đã qua đào tạo nghề", UNION_MEMBER: "Đoàn viên công đoàn" };
 const dataStatusTag = (value: string) => <Tag color={value === "SIMULATION" ? "gold" : "success"}>{value === "SIMULATION" ? "Mô phỏng" : "Đã xác nhận"}</Tag>;
 const dataStatusField = <Form.Item name="dataStatus" label="Nguồn dữ liệu" initialValue="SIMULATION" rules={[{ required: true }]}><Select options={[{ value: "SIMULATION", label: "Mô phỏng" }, { value: "BUSINESS_CONFIRMED", label: "Đã xác nhận nghiệp vụ" }]} /></Form.Item>;
 const reasonField = <Form.Item name="reason" label="Lý do / căn cứ" rules={[{ required: true, whitespace: true, message: "Nhập lý do." }]}><Input.TextArea rows={2} maxLength={2000} /></Form.Item>;
 const range = (from: string, to: string | null) => `${from} → ${to ?? "nay"}`;
 
-type Editor = { kind: "identity" | "bank" | "tax" | "special" | "dependent"; dependent?: PayrollProfile["dependents"][number] } | null;
+type Editor = { kind: "identity" | "bank" | "tax" | "special" | "dependent"; dependent?: PayrollProfile["dependents"][number] } | { kind: "endMembership"; membership: PayrollProfile["specialStatuses"][number] } | null;
 
 function EditorModal({ employeeId, editor, profile, onClose }: { employeeId: string; editor: NonNullable<Editor>; profile: PayrollProfile; onClose: () => void }) {
   const [form] = Form.useForm();
@@ -27,14 +27,15 @@ function EditorModal({ employeeId, editor, profile, onClose }: { employeeId: str
       if (editor.kind === "bank") return payrollProfileApi.addBankAccount(employeeId, clean);
       if (editor.kind === "tax") return payrollProfileApi.addTaxProfile(employeeId, { finalizationAuthorized: false, ...clean });
       if (editor.kind === "special") return payrollProfileApi.addSpecialStatus(employeeId, clean);
+      if (editor.kind === "endMembership") return payrollProfileApi.endUnionMembership(employeeId, editor.membership.id, clean);
       return editor.dependent ? payrollProfileApi.addDependentVersion(employeeId, editor.dependent.dependentKey, { ...clean, expectedVersion: editor.dependent.version }) : payrollProfileApi.addDependent(employeeId, clean);
     },
     onSuccess: () => { void client.invalidateQueries({ queryKey: ["payroll-profile", employeeId] }); onClose(); },
   });
   const identity = profile.identity;
   const initial = editor.kind === "identity" && identity && !profile.masked ? { documentType: identity.documentType, idNumber: identity.idNumber, idIssueDate: identity.idIssueDate, idIssuePlace: identity.idIssuePlace, taxCode: identity.taxCode, siBookNumber: identity.siBookNumber, emergencyContactName: identity.emergencyContact.name, emergencyContactPhone: identity.emergencyContact.phone, emergencyContactRelation: identity.emergencyContact.relation, documentReference: identity.documentReference, dataStatus: identity.dataStatus }
-    : editor.dependent ? { fullName: editor.dependent.fullName, relationship: editor.dependent.relationship, deductionFromMonth: editor.dependent.deductionFromMonth, deductionToMonth: editor.dependent.deductionToMonth, evidenceReference: editor.dependent.evidenceReference, dataStatus: editor.dependent.dataStatus } : { documentType: "CCCD" };
-  const title = { identity: "Định danh và liên hệ", bank: "Thêm tài khoản nhận lương", tax: "Thêm hồ sơ thuế", special: "Thêm diện đặc thù", dependent: editor.dependent ? "Phiên bản mới của người phụ thuộc" : "Thêm người phụ thuộc" }[editor.kind];
+    : editor.kind === "dependent" && editor.dependent ? { fullName: editor.dependent.fullName, relationship: editor.dependent.relationship, deductionFromMonth: editor.dependent.deductionFromMonth, deductionToMonth: editor.dependent.deductionToMonth, evidenceReference: editor.dependent.evidenceReference, dataStatus: editor.dependent.dataStatus } : { documentType: "CCCD" };
+  const title = { identity: "Định danh và liên hệ", bank: "Thêm tài khoản nhận lương", tax: "Thêm hồ sơ thuế", special: "Thêm diện đặc thù", endMembership: "Kết thúc tư cách đoàn viên", dependent: editor.kind === "dependent" && editor.dependent ? "Phiên bản mới của người phụ thuộc" : "Thêm người phụ thuộc" }[editor.kind];
   const text = (name: string, label: string, required = false, extra: Record<string, unknown> = {}) => <Form.Item name={name} label={label} rules={required ? [{ required: true, whitespace: true, message: "Nhập " + label.toLowerCase() + "." }] : []} {...extra}><Input /></Form.Item>;
   const day = (name: string, label: string, required = false) => <Form.Item name={name} label={label} rules={required ? [{ required: true, message: "Chọn ngày." }] : []}><Input type="date" /></Form.Item>;
   const month = (name: string, label: string, required = false) => <Form.Item name={name} label={label} rules={required ? [{ required: true, message: "Chọn tháng." }] : []}><Input type="month" /></Form.Item>;
@@ -60,11 +61,14 @@ function EditorModal({ employeeId, editor, profile, onClose }: { employeeId: str
           {text("reference", "Căn cứ / chứng từ", true)}{day("effectiveFrom", "Hiệu lực từ", true)}{day("effectiveTo", "Hiệu lực đến")}
           {statusType === "FOREIGN_WORKER" && <>{text("workPermitNumber", "Số giấy phép lao động", true)}{day("permitExpiry", "Thời hạn giấy phép", true)}</>}
         </>}
+        {editor.kind === "endMembership" && <>
+          {day("effectiveTo", "Ngày cuối còn là đoàn viên", true)}{text("reference", "Căn cứ kết thúc / chứng từ", true)}
+        </>}
         {editor.kind === "dependent" && <>
           {text("fullName", "Họ tên", true)}{text("relationship", "Quan hệ", true)}{text("taxCode", "MST người phụ thuộc")}{day("birthDate", "Ngày sinh")}
           {month("deductionFromMonth", "Giảm trừ từ tháng", true)}{month("deductionToMonth", "Giảm trừ đến tháng")}{text("evidenceReference", "Chứng từ chứng minh", true)}
         </>}
-        {dataStatusField}
+        {editor.kind !== "endMembership" && dataStatusField}
       </div>
       {reasonField}
       {mutation.isError && <Alert type="error" showIcon message="Không lưu được" description={errorMessage(mutation.error)} />}
@@ -80,7 +84,7 @@ export function PayrollProfileTab({ employeeId, canManage }: { employeeId: strin
   if (profile.isError) return <Alert type="error" showIcon message="Không tải được hồ sơ lương & thuế" description={errorMessage(profile.error)} />;
   const data = profile.data!;
   const identity = data.identity;
-  const section = (title: string, kind: NonNullable<Editor>["kind"], label = "Thêm") => <div className="tab-actions"><Title level={4}>{title}</Title>{canManage && <Button size="small" icon={<PlusOutlined />} onClick={() => setEditor({ kind })}>{label}</Button>}</div>;
+  const section = (title: string, kind: Exclude<NonNullable<Editor>["kind"], "endMembership">, label = "Thêm") => <div className="tab-actions"><Title level={4}>{title}</Title>{canManage && <Button size="small" icon={<PlusOutlined />} onClick={() => setEditor({ kind })}>{label}</Button>}</div>;
   return <div className="tab-stack">
     {data.masked && <Alert type="info" showIcon message="Số giấy tờ và tài khoản đang được che theo quyền của bạn." />}
     {section("Định danh và liên hệ", "identity", identity ? "Cập nhật" : "Nhập")}
@@ -114,6 +118,7 @@ export function PayrollProfileTab({ employeeId, canManage }: { employeeId: strin
     <section className="workspace-table" role="region" tabIndex={0} aria-label="Diện đặc thù; dùng phím mũi tên để cuộn"><Table     size="small" rowKey="id" pagination={false} dataSource={data.specialStatuses} scroll={{ x: 640 }} locale={{ emptyText: "Không có diện đặc thù" }} columns={[
       { title: "Diện", dataIndex: "statusType", render: (value: SpecialStatusType) => STATUS_LABEL[value] }, { title: "Hiệu lực", render: (_, row) => range(row.effectiveFrom, row.effectiveTo) },
       { title: "Căn cứ", dataIndex: "reference" }, { title: "Giấy phép", render: (_, row) => row.workPermitNumber ? `${row.workPermitNumber} (đến ${row.permitExpiry})` : "—" },
+      { title: "Thao tác", hidden: !canManage, render: (_, row) => row.statusType === "UNION_MEMBER" && !row.effectiveTo ? <Button size="small" onClick={() => setEditor({ kind: "endMembership", membership: row })}>Kết thúc tư cách đoàn viên</Button> : null },
     ]} /></section>
     {editor && <EditorModal employeeId={employeeId} editor={editor} profile={data} onClose={() => setEditor(null)} />}
   </div>;

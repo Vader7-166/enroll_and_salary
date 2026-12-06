@@ -39,8 +39,8 @@ async function main() {
     const result = await calculateEmployee(ctx, {
       insurance: async extra => {
         const eligibility = insuranceEligibility({ month: '2026-10', contracts: [{ type: 'INDEFINITE', insuranceEligible: true }], statuses: [], unpaidLeaveDays: 0, unpaidLeaveThreshold: 14 });
-        const salary = insurableSalary({ components: [{ code: 'AGREED', name: 'Lương', amount: ctx.salary[0].amount, insurable: true }, ...extra], regionalMinimum: minimum, trainedAddon: null, caps: { BHXH: '46800000', BHYT: '46800000', BHTN: String(Number(minimum) * 20) } });
-        const contribution = insuranceContribution({ eligibility, salary, rates, unionFee: { rate: '0.01', cap: '234000', parameterIds: [] }, rounding: { scale: 0 } });
+        const salary = insurableSalary({ components: [{ code: 'AGREED', name: 'Lương', amount: ctx.salary[0].amount, insurable: true }, ...extra], referenceSalary: '2530000', caps: { BHXH: '50600000', BHYT: '50600000', BHTN: String(Number(minimum) * 20) } });
+        const contribution = insuranceContribution({ eligibility, salary, rates, unionFee: { rate: '0.005', cap: '253000' }, rounding: { scale: 0 } });
         return { eligible: eligibility.eligible, reasonCode: eligibility.reasonCode, insurableRaw: salary.raw, cp07: checkCp07(eligibility, salary), lines: contribution.lines, trace: {} };
       },
       tax: async (items, insurance) => {

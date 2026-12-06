@@ -34,8 +34,7 @@ export function insuranceEligibility(input: EligibilityInput): Eligibility {
 export interface InsurableComponent { code: string; name: string; amount: string; insurable: boolean }
 export interface InsurableInput {
   components: InsurableComponent[];
-  regionalMinimum: string;
-  trainedAddon: string | null;
+  referenceSalary: string;
   caps: Record<InsuranceKind, string | null>;
 }
 export interface InsurableSalary {
@@ -43,20 +42,29 @@ export interface InsurableSalary {
   floor: string; perKind: Record<InsuranceKind, { beforeClamp: string; floorApplied: boolean; cap: string | null; capApplied: boolean; value: string }>;
 }
 
-/** Σ insurable components, clamped per kind to [regional floor (+ trained addon), kind cap]. */
+/** BHYT follows the BHXH base; BHTN keeps its own uncapped source before its regional cap. */
+export function insuranceBases(raw: Decimal, floor: string | null, caps: Partial<Record<InsuranceKind, string | null>>): Record<InsuranceKind, Decimal> {
+  const capped = (base: Decimal, cap: string | null | undefined) => cap != null && base.gt(cap) ? new Money(cap) : base;
+  const bhxh = capped(floor !== null && raw.lt(floor) ? new Money(floor) : raw, caps.BHXH);
+  return { BHXH: bhxh, BHYT: capped(bhxh, caps.BHYT), BHTN: capped(raw, caps.BHTN) };
+}
+
+/** Sum eligible components, then resolve each contribution base and its clamp trace. */
 export function insurableSalary(input: InsurableInput): InsurableSalary {
   const included = input.components.filter(component => component.insurable);
   const raw = included.reduce((total, component) => total.plus(component.amount), new Money(0));
-  const floor = new Money(input.regionalMinimum).times(new Money(1).plus(input.trainedAddon ?? 0));
+  const floorApplied = raw.lt(input.referenceSalary);
+  const bases = insuranceBases(raw, input.referenceSalary, input.caps);
+  const rawText = raw.toString();
   const perKind = {} as InsurableSalary["perKind"];
   for (const kind of INSURANCE_KINDS) {
     const cap = input.caps[kind];
-    const floored = Decimal.max(raw, floor);
-    const capped = cap !== null ? Decimal.min(floored, cap) : floored;
-    perKind[kind] = { beforeClamp: raw.toString(), floorApplied: raw.lt(floor), cap, capApplied: cap !== null && floored.gt(cap), value: new Money(capped).toString() };
+    const floor = kind !== "BHTN" && floorApplied;
+    const beforeCap = kind === "BHYT" ? bases.BHXH : raw;
+    perKind[kind] = { beforeClamp: rawText, floorApplied: floor, cap, capApplied: cap !== null && (kind === "BHXH" && floor ? new Money(input.referenceSalary) : beforeCap).gt(cap), value: bases[kind].toString() };
   }
   return {
-    raw: raw.toString(), floor: floor.toString(), perKind,
+    raw: rawText, floor: input.referenceSalary, perKind,
     included: included.map(component => ({ code: component.code, amount: component.amount })),
     excluded: input.components.filter(component => !component.insurable).map(component => ({ code: component.code, amount: component.amount })),
   };
@@ -67,7 +75,7 @@ export interface ContributionInput {
   eligibility: Eligibility;
   salary: InsurableSalary;
   rates: Record<InsuranceKind | "KPCD", RateInput | null>;
-  unionFee: { rate: string; cap: string; parameterIds: string[] } | null;
+  unionFee: { rate: string; cap: string } | null;
   rounding: { scale: number };
 }
 export interface ContributionLine { kind: InsuranceKind | "KPCD" | "UNION_FEE"; base: string; employeeRate: string; employerRate: string; employee: string; employer: string; rateId: string | null; capApplied?: boolean }

@@ -166,6 +166,31 @@ test('CP-04 / CP-05: deductions above 30% after insurance and tax, and negative 
   assert.ok(!none.violations.some(v => v.code === 'CP-04'), 'no deduction means no CP-04 even when net after insurance is negative');
 });
 
+test('CP-04 uses compulsory insurance and tax, not union dues; union dues still reduce take-home pay', async () => {
+  const withhold = hooks();
+  withhold.insurance = async () => ({
+    eligible: { BHXH: true, BHYT: true, BHTN: true }, reasonCode: 'ELIGIBLE', insurableRaw: '12000000', cp07: null, trace: {},
+    lines: [
+      { kind: 'BHXH', base: '12000000', employee: '960000', employer: '0', rateId: 'bhxh' },
+      { kind: 'BHYT', base: '12000000', employee: '180000', employer: '0', rateId: 'bhyt' },
+      { kind: 'BHTN', base: '12000000', employee: '120000', employer: '0', rateId: 'bhtn' },
+      { kind: 'UNION_FEE', base: '12000000', employee: '60000', employer: '0', rateId: null },
+    ],
+  });
+  withhold.tax = async () => ({ tax: '1739998', branch: 'PROGRESSIVE', rulesetId: 'r', rulesetCode: 'R', taxPeriod: '2026-11', exceptions: [], trace: {} });
+  const calculate = amount => calculateEmployee(context({
+    components: { ...context().components, D: component('BOI_THUONG', { componentType: 'DEDUCTION' }) },
+    inputs: [input('D', 'DEDUCTION', amount)],
+  }), withhold);
+  const atLimit = await calculate('2700000');
+  assert.ok(!atLimit.violations.some(v => v.code === 'CP-04'));
+  assert.equal(atLimit.totals.net, '6240002');
+  const overLimit = await calculate('2700001');
+  const details = overLimit.violations.find(v => v.code === 'CP-04')?.details;
+  assert.equal(details?.cap, '2700000', 'round down a fractional đồng, never suggest more than the legal maximum');
+  assert.equal(details?.suggestedThisPeriod, '2700000');
+});
+
 test('CP-08 is a warning against the previous period gross', async () => {
   const result = await calculateEmployee(context({ previousGross: '9000000' }), hooks());
   const cp08 = result.violations.find(v => v.code === 'CP-08');

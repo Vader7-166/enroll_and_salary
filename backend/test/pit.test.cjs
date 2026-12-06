@@ -137,9 +137,13 @@ test('Personal income tax on isolated PostgreSQL and real HTTP', { timeout: 3000
 
     await t.test('UAT-13: gross-up of NET 20.000.000 đ converges within 1 đồng', async () => {
       const employee = await person('GROSS');
-      const result = await ok('/pit/gross-up-preview', kt, { employeeId: employee.id, net: '20000000', paymentDate: '2026-10-05' });
+      const preview = paymentDate => ok('/pit/gross-up-preview', kt, { employeeId: employee.id, net: '20000000', paymentDate });
+      const [june, result] = await Promise.all([preview('2026-06-30'), preview('2026-07-01')]);
       assert.ok(Math.abs(Number(result.difference)) <= 1, JSON.stringify(result));
       assert.equal(result.ruleset, 'RES-PROG-2026');
+      const limits = preview => [preview.insuranceFloor, ...preview.insurance.filter(line => line.kind !== 'BHTN').map(line => line.cap)];
+      assert.deepEqual(limits(june), ['2340000', '46800000', '46800000']);
+      assert.deepEqual(limits(result), ['2530000', '50600000', '50600000']);
     });
 
     await t.test('Withholding ledger: one draft per payment, locked rows never overwritten, adjustments link the original', async () => {

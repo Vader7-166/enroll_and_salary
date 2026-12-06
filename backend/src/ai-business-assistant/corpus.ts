@@ -5,7 +5,8 @@ import { join, resolve } from "node:path";
 // Controlled guidance corpus (AI-02, docs 24 §4): only reviewed chunks with permission metadata are ever retrievable.
 export type HandbookKind = "guide" | "policy";
 export type HandbookCategory = "general" | "contracts" | "attendance" | "leave" | "payroll" | "administration";
-export interface HandbookMetadata { kind: HandbookKind; category: HandbookCategory; scope: string; version?: string }
+export interface HandbookReference { title: string; url: string }
+export interface HandbookMetadata { kind: HandbookKind; category: HandbookCategory; scope: string; version?: string; references?: HandbookReference[] }
 export interface CorpusChunk {
   sourceId: string; title: string; section: string; roles: string[]; requiredPermissions: string[]; label: "SIMULATION" | "VERIFIED";
   effectiveFrom: string | null; effectiveTo: string | null; actions: string[]; pageKeys: string[]; keywords: string[]; text: string; hash: string;
@@ -32,13 +33,18 @@ function parseHandbookMetadata(entry: Partial<CorpusChunk>, id: string, warnings
     || (handbook.version !== undefined && (typeof handbook.version !== "string" || !handbook.version.trim()))) {
     warnings.push(id + ": metadata handbook không hợp lệ"); return null;
   }
-  if (handbook.kind === "policy" && (!entry.handbookOnly || entry.label !== "SIMULATION")) {
-    warnings.push(id + ": policy phải handbookOnly và mang nhãn SIMULATION"); return null;
+  const references = handbook.references;
+  if (references !== undefined && (!Array.isArray(references) || !references.length || !references.every(ref =>
+    ref && typeof ref.title === "string" && ref.title.trim() && typeof ref.url === "string" && URL.canParse(ref.url) && new URL(ref.url).protocol === "https:"))) {
+    warnings.push(id + ": nguồn tham khảo cần tên văn bản và liên kết HTTPS"); return null;
+  }
+  if (handbook.kind === "policy" && (!entry.handbookOnly || (entry.label === "VERIFIED" && !references?.length))) {
+    warnings.push(id + ": policy phải handbookOnly và có nguồn nếu đã đối chiếu"); return null;
   }
   if (entry.handbookOnly && handbook.kind !== "policy") {
     warnings.push(id + ": handbookOnly chỉ dùng cho policy"); return null;
   }
-  return { kind: handbook.kind, category: handbook.category, scope: handbook.scope.trim(), ...(handbook.version ? { version: handbook.version.trim() } : {}) };
+  return { kind: handbook.kind, category: handbook.category, scope: handbook.scope.trim(), ...(handbook.version ? { version: handbook.version.trim() } : {}), ...(references ? { references } : {}) };
 }
 
 /** Loads and validates the manifest; chunks without permissions/roles or with a missing file are dropped with a warning. */

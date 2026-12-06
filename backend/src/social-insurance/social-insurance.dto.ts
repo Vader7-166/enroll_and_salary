@@ -1,5 +1,5 @@
 import { InsuranceCapReference, InsuranceType, PolicyStatus } from "@prisma/client";
-import { IsBoolean, IsEnum, IsObject, IsOptional, IsString, IsUUID, Matches, MaxLength } from "class-validator";
+import { IsEnum, IsObject, IsOptional, IsString, IsUUID, Matches, MaxLength } from "class-validator";
 
 const RATE = /^(?:0(?:\.\d{1,6})?|1)$/;
 export class InsuranceRateDto {
@@ -8,7 +8,6 @@ export class InsuranceRateDto {
   @Matches(RATE) employeeRate!: string;
   @Matches(RATE) employerRate!: string;
   @IsOptional() @IsObject() fundDetail?: Record<string, unknown>;
-  @IsBoolean() floorRegionalMinimum!: boolean;
   @IsEnum(InsuranceCapReference) capReference!: InsuranceCapReference;
   @IsOptional() @Matches(/^\d{1,4}(?:\.\d{1,4})?$/) capMultiplier?: string;
   @IsOptional() @IsString() @MaxLength(1000) legalBasis?: string;

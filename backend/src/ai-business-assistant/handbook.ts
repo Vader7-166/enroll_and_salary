@@ -81,6 +81,7 @@ export function buildHandbookCatalog(corpus: Corpus, user: HandbookUser, asOf: s
         steps: content.steps,
         notes: content.notes,
         keywords: chunk.keywords,
+        references: chunk.handbook?.references ?? [],
         actions: actions(corpus, chunk, user),
       };
     });

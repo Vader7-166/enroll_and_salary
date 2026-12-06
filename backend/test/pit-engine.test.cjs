@@ -108,9 +108,13 @@ test('TC-T13: unused leave pay exempt in 2026 only with evidence', () => {
   assert.equal(splitExemptions(leave, 'PREMIUM_ONLY', null).taxable, '2000000');
 });
 
-const insurance = [{ kind: 'BHXH', employeeRate: '0.08', cap: '46800000' }, { kind: 'BHYT', employeeRate: '0.015', cap: '46800000' }, { kind: 'BHTN', employeeRate: '0.01', cap: '106200000' }];
+const insurance = [{ kind: 'BHXH', employeeRate: '0.08', cap: '50600000' }, { kind: 'BHYT', employeeRate: '0.015', cap: '50600000' }, { kind: 'BHTN', employeeRate: '0.01', cap: '106200000' }];
+test('Gross-up NET applies the BHXH declaration floor to BHXH and BHYT but not BHTN', () => {
+  const net = netCalculator({ context: context('2026-10-05'), dependents: 0, insurance, insuranceFloor: '2530000' });
+  assert.equal(net(new Decimal(2_000_000)).toString(), '1739650');
+});
 test('TC-P03 / UAT-13: NET 20.000.000 đ grosses up within 1 đồng', () => {
-  const net = netCalculator({ context: context('2026-10-05'), dependents: 0, insurance, insuranceFloor: '5310000' });
+  const net = netCalculator({ context: context('2026-10-05'), dependents: 0, insurance, insuranceFloor: '2530000' });
   const result = grossUp('20000000', net);
   assert.ok(new Decimal(result.difference).abs().lte(1), JSON.stringify(result));
   assert.ok(net(new Decimal(result.gross)).minus(20000000).abs().lte(1));
@@ -120,7 +124,7 @@ test('NFR-04: 50 NET levels across every 2025 and 2026 bracket converge within 1
   for (const paymentDate of ['2025-10-05', '2026-10-05']) {
     for (let index = 0; index < 50; index += 1) {
       const target = 5_000_000 + index * 3_100_000 + (index % 7) * 13_579;
-      const net = netCalculator({ context: context(paymentDate), dependents: index % 3, insurance, insuranceFloor: '5310000' });
+      const net = netCalculator({ context: context(paymentDate), dependents: index % 3, insurance, insuranceFloor: '2530000' });
       const result = grossUp(String(target), net);
       assert.ok(new Decimal(result.difference).abs().lte(1), paymentDate + ' ' + target + ' ' + JSON.stringify(result));
     }

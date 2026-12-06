@@ -3,13 +3,13 @@ import { api, ApiError } from "./client";
 export type InsuranceType = "BHXH" | "BHYT" | "BHTN" | "KPCD";
 export interface InsuranceRate {
   id: string; insuranceType: InsuranceType; regionCode: string | null; employeeRate: string; employerRate: string;
-  floorRegionalMinimum: boolean; capReference: "BASE_SALARY" | "REGIONAL_MINIMUM" | "NONE"; capMultiplier: string | null;
+  capReference: "BASE_SALARY" | "REGIONAL_MINIMUM" | "NONE"; capMultiplier: string | null;
   legalBasis: string; status: "SIMULATION" | "BUSINESS_CONFIRMED"; effectiveFrom: string; effectiveTo: string | null;
 }
 export interface InsurancePreview {
   employee: { id: string; code: string; fullName: string };
   eligibility: { eligible: Record<"BHXH" | "BHYT" | "BHTN", boolean>; reasonCode: string; reasons: string[] };
-  unpaidLeaveDays: string; missing: string[]; cp07: { code: string; message: string } | null;
+  unpaidLeaveDays: string; unionMembershipId: string | null; missing: string[]; cp07: { code: string; message: string } | null;
   salary: { raw: string; floor: string; perKind: Record<string, { beforeClamp: string; floorApplied: boolean; cap: string | null; capApplied: boolean; value: string }>; included: Array<{ code: string; amount: string }>; excluded: Array<{ code: string; amount: string }> } | null;
   contribution: { lines: Array<{ kind: string; base: string; employeeRate: string; employerRate: string; employee: string; employer: string }>; employeeTotal: string; employerTotal: string } | null;
 }

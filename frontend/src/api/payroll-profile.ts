@@ -1,7 +1,7 @@
 import { api } from "./client";
 
 export type DataStatus = "SIMULATION" | "BUSINESS_CONFIRMED";
-export type SpecialStatusType = "FOREIGN_WORKER" | "PENSIONER" | "MINOR" | "FEMALE" | "VOCATIONAL_TRAINED";
+export type SpecialStatusType = "FOREIGN_WORKER" | "PENSIONER" | "MINOR" | "FEMALE" | "VOCATIONAL_TRAINED" | "UNION_MEMBER";
 export interface PayrollProfile {
   employee: { id: string; code: string; fullName: string };
   masked: boolean;
@@ -27,6 +27,7 @@ export const payrollProfileApi = {
   addBankAccount: (employeeId: string, body: Record<string, unknown>) => post<{ id: string }>(base(employeeId) + "/bank-accounts", body),
   addTaxProfile: (employeeId: string, body: Record<string, unknown>) => post<{ id: string }>(base(employeeId) + "/tax-profiles", body),
   addSpecialStatus: (employeeId: string, body: Record<string, unknown>) => post<{ id: string }>(base(employeeId) + "/special-statuses", body),
+  endUnionMembership: (employeeId: string, statusId: string, body: Record<string, unknown>) => post<{ id: string; effectiveTo: string }>(base(employeeId) + "/special-statuses/" + statusId + "/end", body),
   addDependent: (employeeId: string, body: Record<string, unknown>) => post<{ dependentKey: string }>(base(employeeId) + "/dependents", body),
   addDependentVersion: (employeeId: string, key: string, body: Record<string, unknown>) => post<{ version: number }>(base(employeeId) + "/dependents/" + key + "/versions", body),
 };

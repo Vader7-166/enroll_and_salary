@@ -167,6 +167,70 @@ test('Employee payroll profile on isolated PostgreSQL and real HTTP', { timeout:
       assert.deepEqual(await at('2026-08-15'), ['FOREIGN_WORKER']);
       assert.deepEqual(await at('2026-09-15'), ['PENSIONER']);
     });
+
+    await t.test('Dated union evidence and closure invalidate only affected unlocked payroll', async () => {
+      const workerUnit = unit('NM-BN-D1-T1').id;
+      const employee = await db.employee.create({ data: {
+        code: 'PP-' + tag + '-UNION', fullName: 'Đoàn viên công đoàn', gender: 'MALE', dob: date('1990-01-01'), hireDate: date('2026-01-01'),
+        assignments: { create: [
+          { orgUnitId: workerUnit, effectiveFrom: date('2026-01-01'), effectiveTo: date('2026-06-15'), allocationRatio: '100', isPrimary: true },
+          { orgUnitId: workerUnit, effectiveFrom: date('2026-07-01'), allocationRatio: '100', isPrimary: true },
+        ] },
+      } });
+      const siteOrgUnitId = unit('NM-BN').id;
+      const actor = await db.userAccount.findUniqueOrThrow({ where: { username: 'kt.all' } });
+      const sourceHash = 'a'.repeat(64);
+      const { cipherText } = require('../dist/common/data-crypto');
+      const key = Buffer.from(env.HR_DATA_KEY, 'base64');
+      async function sheetFor(month, lastDay, employeeId, locked = false) {
+        const period = await db.payrollPeriod.create({ data: {
+          code: 'PP-' + tag + '-' + month, siteOrgUnitId, dateFrom: date(month + '-01'), dateTo: date(month + '-' + lastDay), status: 'OPEN',
+        } });
+        const run = await db.payrollRun.create({ data: { payrollPeriodId: period.id, siteOrgUnitId, status: 'COMPLETED', startedById: actor.id } });
+        const sheet = await db.payrollSheet.create({ data: { payrollPeriodId: period.id, lastRunId: run.id, status: 'APPROVED', sourceHash, approvedSourceHash: sourceHash } });
+        await db.payrollEmployee.create({ data: { sheetId: sheet.id, runId: run.id, employeeId, status: 'OK', sourceHash, totalsCipher: cipherText(key, '{}'), netPayCipher: cipherText(key, '0'), detailCipher: cipherText(key, '{}') } });
+        if (locked) {
+          await db.payrollSnapshot.create({ data: { sheetId: sheet.id, contentCipher: cipherText(key, '{}'), contentHash: sourceHash, sourceHash, compliance: [], parameters: {}, complianceResultIds: [], lockedById: actor.id } });
+          await db.payrollSheet.update({ where: { id: sheet.id }, data: { status: 'LOCKED', lockedById: actor.id, lockedAt: new Date() } });
+          await db.payrollPeriod.update({ where: { id: period.id }, data: { status: 'LOCKED' } });
+        }
+        return sheet.id;
+      }
+      const june = await sheetFor('2026-06', '30', employee.id);
+      const july = await sheetFor('2026-07', '31', employee.id);
+      const august = await sheetFor('2026-08', '31', employee.id, true);
+      const september = await sheetFor('2026-09', '30', people.A.id);
+      const scopes = [june, july, august, september];
+      async function payrollStates() {
+        const rows = await db.payrollSheet.findMany({ where: { id: { in: scopes } } });
+        return scopes.map(id => rows.find(row => row.id === id).status);
+      }
+
+      const path = base(employee.id);
+      const activeAt = async day => (await ok(path + '/at?asOf=' + day, kt)).specialStatuses.some(status => status.statusType === 'UNION_MEMBER');
+      assert.equal(await activeAt('2026-07-31'), false);
+      const entry = { statusType: 'UNION_MEMBER', reference: 'QĐ kết nạp 123', effectiveFrom: '2026-06-20', dataStatus: 'SIMULATION', reason: 'Kết nạp đoàn viên' };
+      assert.equal((await request(path + '/special-statuses', kt, { ...entry, reference: ' ' })).status, 400);
+      const { id } = await ok(path + '/special-statuses', kt, entry);
+      assert.equal(await activeAt('2026-07-31'), true);
+      assert.deepEqual(await payrollStates(), ['APPROVED', 'DRAFT', 'LOCKED', 'APPROVED'], 'June uses the last covered day (15 June), not the calendar month end');
+
+      await db.payrollSheet.update({ where: { id: july }, data: { status: 'APPROVED', approvedSourceHash: sourceHash } });
+      const endPath = path + '/special-statuses/' + id + '/end';
+      const exit = { effectiveTo: '2026-07-15', reference: 'QĐ thôi đoàn viên 456', reason: 'Thôi sinh hoạt công đoàn' };
+      assert.equal((await request(endPath, tt, exit)).status, 403);
+      assert.equal((await request(base(people.B.id) + '/special-statuses/' + id + '/end', kt, exit)).status, 404);
+      assert.equal((await request(endPath, kt, { ...exit, effectiveTo: '2026-06-19' })).status, 400);
+      await ok(endPath, kt, exit);
+      const profile = await ok(path, kt);
+      assert.deepEqual(profile.specialStatuses.map(s => [s.reference, s.effectiveFrom, s.effectiveTo]), [[entry.reference, entry.effectiveFrom, exit.effectiveTo]]);
+      assert.equal(await activeAt('2026-07-15'), true);
+      assert.equal(await activeAt('2026-07-16'), false);
+      assert.equal((await request(endPath, kt, exit)).status, 409);
+      assert.deepEqual(await payrollStates(), ['APPROVED', 'DRAFT', 'LOCKED', 'APPROVED']);
+      const audit = await db.auditLog.findFirstOrThrow({ where: { entityType: 'employee_special_status', entityId: id, action: 'END_MEMBERSHIP' } });
+      assert.equal(audit.newValue.reference, exit.reference);
+    });
   } finally {
     server?.kill();
     await db?.$disconnect();

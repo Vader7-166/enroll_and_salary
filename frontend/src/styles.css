@@ -273,6 +273,8 @@ h2.ant-typography { margin: 0 0 4px; font-size: 18px; line-height: 1.5; }
 .workspace-filters { display: grid; grid-template-columns: repeat(4, minmax(160px, 1fr)); gap: 12px; padding: 16px; border: 1px solid var(--divider); border-radius: var(--radius); background: var(--module-tint, var(--canvas)); }
 .workspace-filters label { display: grid; gap: 4px; color: var(--secondary); font-size: 12px; font-weight: 500; }
 .workspace-filters .ant-select { width: 100%; }
+.workspace-filters.payroll-period-filters { display: flex; flex-wrap: wrap; align-items: end; }
+.payroll-period-filters > label { flex: 0 1 28rem; min-width: 0; }
 .workspace-table { overflow: hidden; border: 1px solid var(--divider); border-radius: var(--radius); background: var(--surface); }
 .workspace-table .ant-table-cell { vertical-align: middle; }
 .workspace-loading { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 160px; color: var(--secondary); }
@@ -698,7 +700,7 @@ button.ant-btn:not(:disabled):focus-visible, input.ant-input:focus-visible, .ant
   .ant-btn { min-height: 44px; }
   input.ant-input, .ant-input-affix-wrapper, .ant-input-number, .ant-picker { min-height: 44px; }
   .ant-input-affix-wrapper > input.ant-input { min-height: auto; }
-  .ant-select.ant-select-single { height: 44px; }
+  .ant-select.ant-select-single { min-height: 44px; }
   .ant-pagination .ant-pagination-item, .ant-pagination .ant-pagination-prev, .ant-pagination .ant-pagination-next { min-width: 44px; height: 44px; line-height: 42px; }
   .stat-block { padding: 16px; }
   .personnel-filters { grid-template-columns: minmax(200px, 1.3fr) minmax(180px, 1fr) auto; }
@@ -814,6 +816,7 @@ button.ant-btn:not(:disabled):focus-visible, input.ant-input:focus-visible, .ant
    Dropdown rộng theo nội dung (ConfigProvider popupMatchSelectWidth=false) nhưng không vượt khung nhìn. */
 .ant-select-dropdown { max-width: min(640px, calc(100vw - 24px)); }
 .ant-select-dropdown .ant-select-item-option-content { white-space: normal; overflow-wrap: anywhere; }
+.ant-select.ant-select-single { height: auto; }
 .ant-select.ant-select-single .ant-select-selector { height: auto; min-height: 32px; }
 .ant-select.ant-select-single.ant-select-sm .ant-select-selector { min-height: 24px; }
 .ant-select.ant-select-single.ant-select-lg .ant-select-selector { min-height: 40px; }

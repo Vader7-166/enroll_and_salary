@@ -62,6 +62,11 @@ export class SpecialStatusDto {
   @IsEnum(PolicyStatus) dataStatus!: PolicyStatus;
   @IsString() @Matches(/\S/) @MaxLength(2000) reason!: string;
 }
+export class EndUnionMembershipDto {
+  @Matches(DATE) effectiveTo!: string;
+  @IsString() @Matches(/\S/) @MaxLength(500) reference!: string;
+  @IsString() @Matches(/\S/) @MaxLength(2000) reason!: string;
+}
 export class DependentCountQueryDto {
   @Matches(MONTH) month!: string;
 }

@@ -1,0 +1,6 @@
+Tra theo Luật Bảo hiểm y tế, được sửa đổi bởi Luật 51/2024/QH15 từ 01/07/2025, và Nghị định 188/2025/NĐ-CP có hiệu lực từ 15/08/2025.
+1. Xác định nhóm tham gia theo Điều 12 Luật BHYT. Với người có hợp đồng lao động, kiểm tra thời hạn, tình trạng làm việc, nhóm đang được đóng BHYT và thứ tự áp dụng khi một người thuộc nhiều nhóm.
+2. Với nhóm người lao động và doanh nghiệp cùng đóng theo lương, tổng BHYT bằng 4,5% tiền lương tháng làm căn cứ đóng BHXH bắt buộc. Người lao động chịu một phần ba, tương đương 1,5%. Doanh nghiệp chịu hai phần ba, tương đương 3%.
+3. Ví dụ có mức lương làm căn cứ BHYT 12.000.000 đồng thì trích lương 180.000 đồng và ghi chi phí doanh nghiệp 360.000 đồng. Khi lương vượt trần căn cứ BHXH, dùng số đã giới hạn theo tháng đóng trước khi nhân tỷ lệ.
+4. Khi có nghỉ ốm, thai sản dài ngày, nghỉ không lương, chuyển đơn vị hoặc nghỉ việc, đối chiếu tháng và nhóm chịu trách nhiệm đóng. Ví dụ, người nghỉ thai sản hưởng chế độ từ 14 ngày làm việc trở lên trong tháng thuộc trường hợp cơ quan BHXH đóng BHYT. Kiểm tra biến động tham gia và giá trị sử dụng thẻ khi đối chiếu.
+- Tại Bảng lương → Mức đóng BH, đọc dòng BHYT. Khi có điều chỉnh từ cơ quan BHXH, đối chiếu thêm Biến động BH và thông báo C12.

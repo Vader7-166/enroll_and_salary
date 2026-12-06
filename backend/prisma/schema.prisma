@@ -1653,6 +1653,7 @@ enum EmployeeSpecialStatusType {
   MINOR
   FEMALE
   VOCATIONAL_TRAINED
+  UNION_MEMBER
 }
 
 model Bank {
@@ -1872,7 +1873,6 @@ model InsuranceRate {
   employeeRate Decimal @map("employee_rate") @db.Decimal(8,6)
   employerRate Decimal @map("employer_rate") @db.Decimal(8,6)
   fundDetail Json @default("{}") @map("fund_detail")
-  floorRegionalMinimum Boolean @map("floor_regional_minimum")
   capReference InsuranceCapReference @map("cap_reference")
   capMultiplier Decimal? @map("cap_multiplier") @db.Decimal(8,4)
   legalBasis String @map("legal_basis") @db.VarChar(1000)

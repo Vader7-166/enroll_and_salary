@@ -61,8 +61,10 @@ Thông tin chính sách không được diễn đạt thành quy định doanh n
 Trang Cẩm nang & chính sách tái sử dụng corpus đã tải qua `GET /api/handbook`,
 không phụ thuộc feature flag AI hay provider. Danh mục đầy đủ vẫn lọc phiên,
 vai trò, quyền và hiệu lực; không dùng giới hạn ba bài của hướng dẫn tĩnh.
-Metadata `handbook` xác định loại bài, nhóm, phạm vi và phiên bản; chính sách
-tham khảo hiện hành phải là `handbookOnly: true`, nhãn SIMULATION. Các mục này
+Metadata `handbook` xác định loại bài, nhóm, phạm vi và phiên bản. Các bài chính sách
+dùng `handbookOnly: true`. Quy chế mô phỏng mang nhãn SIMULATION. Bài tham khảo
+pháp luật đã đối chiếu mang nhãn VERIFIED và có danh sách `references` gồm tên
+văn bản và liên kết HTTPS để kế toán tra cứu. Các mục này
 bị loại khỏi `permitted()` của AI nên không đổi nguồn Q&A hoặc gửi thêm tài
 liệu lên Gemini. Chưa có quy chế doanh nghiệp đã xác nhận hoặc ngày ban hành
 thì hiển thị đúng tình trạng thiếu nguồn đó, không suy diễn từ dữ liệu mô phỏng.

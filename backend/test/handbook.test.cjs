@@ -25,6 +25,10 @@ function corpusFixture() {
       { ...shared, sourceId: 'EXPIRED', file: 'expired.txt', requiredPermissions: ['guide.read'], actions: [], effectiveTo: '2026-06-29' },
       { ...shared, sourceId: 'INVALID_POLICY', file: 'invalid.txt', requiredPermissions: ['policy.read'], actions: [], handbookOnly: true },
       { ...shared, sourceId: 'MALFORMED_POLICY', file: 'invalid.txt', requiredPermissions: ['policy.read'], actions: [], handbookOnly: true, handbook: { kind: 'policy', category: 'attendance' } },
+      ...[[], [{ title: 'Invalid source', url: 'javascript:void(0)' }]].map((references, index) => ({
+        ...shared, sourceId: 'INVALID_REFERENCE_' + index, file: 'invalid.txt', requiredPermissions: ['policy.read'],
+        label: 'VERIFIED', handbookOnly: true, handbook: { kind: 'policy', category: 'payroll', scope: 'KT', references },
+      })),
     ],
   }));
   return dir;
@@ -54,6 +58,27 @@ test('Handbook filters articles and canonical links without changing AI corpus e
   }
 });
 
+test('Payroll legal references are sourced, searchable in the payroll policy catalog and restricted to authorized accountants', () => {
+  const corpus = loadCorpus();
+  const accountant = { roles: ['KT'], permissions: ['payroll.read'] };
+  const date = '2026-12-07';
+  const legal = user => buildHandbookCatalog(corpus, user, date).items.filter(article => article.id.startsWith('LAW-'));
+  const articles = legal(accountant);
+  for (const term of ['BHXH', 'BHYT', 'BHTN', 'KPCĐ', 'TNCN', 'làm thêm', 'khấu trừ', 'thâm niên']) {
+    assert.ok(articles.some(article => article.keywords.includes(term)), term);
+  }
+  for (const article of articles) {
+    assert.equal(article.kind, 'policy');
+    assert.equal(article.category, 'payroll');
+    assert.equal(article.label, 'VERIFIED');
+    assert.ok(article.steps.length && article.references.length);
+    assert.ok(article.references.every(ref => ref.title && new URL(ref.url).protocol === 'https:'));
+  }
+  assert.deepEqual(legal({ ...accountant, permissions: [] }), []);
+  assert.deepEqual(legal({ ...accountant, roles: ['AD'] }), []);
+  assert.ok(!permitted(corpus, accountant, date).some(chunk => chunk.sourceId.startsWith('LAW-')));
+});
+
 test('Handbook HTTP endpoint is authenticated and remains available with AI disabled', { timeout: 600000 }, async () => {
   await withServer('handbook_catalog', async ({ request, ok, login }) => {
     assert.equal((await request('/handbook')).status, 401);
@@ -64,5 +89,8 @@ test('Handbook HTTP endpoint is authenticated and remains available with AI disa
     assert.ok(!catalog.items.some(item => item.id.startsWith('KT-') || item.id.startsWith('AD-') || item.id === 'POL-PAYROLL'));
     assert.ok(catalog.items.every(item => item.roles.every(role => role === 'TT')));
     assert.ok(catalog.items.flatMap(item => item.actions).every(action => !action.route.startsWith('#/') && !action.route.includes('://')));
+    const payroll = await ok('/handbook', await login('kt.all'));
+    assert.ok(payroll.items.some(item => item.id === 'LAW-BHXH' && item.references.length > 0));
+    assert.ok(!catalog.items.some(item => item.id.startsWith('LAW-')));
   }, { env: { AI_BUSINESS_ASSISTANT_ENABLED: 'false' } });
 });

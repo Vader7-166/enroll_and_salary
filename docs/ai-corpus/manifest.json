@@ -1052,6 +1052,488 @@
       }
     },
     {
+      "sourceId": "LAW-LUONG",
+      "file": "chunks/LAW-LUONG.md",
+      "title": "Từ lương thỏa thuận đến thực lĩnh",
+      "roles": [
+        "KT"
+      ],
+      "requiredPermissions": [
+        "payroll.read"
+      ],
+      "label": "VERIFIED",
+      "actions": [
+        "KT_PAYROLL"
+      ],
+      "pageKeys": [
+        "payroll"
+      ],
+      "keywords": [
+        "lương tối thiểu",
+        "gross",
+        "net",
+        "thử việc",
+        "phương thức trả lương",
+        "cấu phần lương"
+      ],
+      "handbookOnly": true,
+      "handbook": {
+        "kind": "policy",
+        "category": "payroll",
+        "scope": "Lao động hưởng lương tại doanh nghiệp Việt Nam",
+        "version": "2026-12-07",
+        "references": [
+          {
+            "title": "Bộ luật Lao động 45/2019/QH14",
+            "url": "https://vanban.chinhphu.vn/?docid=198540&pageid=27160"
+          },
+          {
+            "title": "Nghị định 293/2025/NĐ-CP và phụ lục địa bàn áp dụng",
+            "url": "https://xaydungchinhsach.chinhphu.vn/nghi-dinh-so-293-2025-nd-cp-quy-dinh-muc-luong-toi-thieu-doi-voi-nguoi-lao-dong-lam-viec-theo-hop-dong-lao-dong-119251110172808433.htm"
+          },
+          {
+            "title": "Nghị định 145/2020/NĐ-CP hướng dẫn Bộ luật Lao động",
+            "url": "https://congbao.chinhphu.vn/tai-ve-van-ban-so-145-2020-nd-cp-32732-33806?format=pdf"
+          }
+        ]
+      }
+    },
+    {
+      "sourceId": "LAW-BHXH",
+      "file": "chunks/LAW-BHXH.md",
+      "title": "BHXH và quỹ tai nạn lao động, bệnh nghề nghiệp",
+      "roles": [
+        "KT"
+      ],
+      "requiredPermissions": [
+        "payroll.read"
+      ],
+      "label": "VERIFIED",
+      "actions": [
+        "KT_PAYROLL"
+      ],
+      "pageKeys": [
+        "payroll"
+      ],
+      "keywords": [
+        "BHXH",
+        "bảo hiểm xã hội",
+        "TNLĐ-BNN",
+        "mức tham chiếu",
+        "lương đóng bảo hiểm"
+      ],
+      "handbookOnly": true,
+      "handbook": {
+        "kind": "policy",
+        "category": "payroll",
+        "scope": "Lao động hưởng lương tại doanh nghiệp Việt Nam",
+        "version": "2026-12-07",
+        "references": [
+          {
+            "title": "Luật BHXH 41/2024/QH15, Điều 2 và Điều 31–34",
+            "url": "https://xaydungchinhsach.chinhphu.vn/toan-van-luat-so-41-2024-qh15-bao-hiem-xa-hoi-119240723163650489.htm"
+          },
+          {
+            "title": "Nghị định 158/2025/NĐ-CP về BHXH bắt buộc",
+            "url": "https://xaydungchinhsach.chinhphu.vn/toan-van-nghi-dinh-158-2025-nd-cp-quy-dinh-ve-bao-hiem-xa-hoi-bat-buoc-119250629171336803.htm"
+          },
+          {
+            "title": "Nghị định 161/2026/NĐ-CP về mức lương cơ sở từ 01/07/2026",
+            "url": "https://xaydungchinhsach.chinhphu.vn/tu-01-7-chinh-phu-tang-luong-co-so-119260517100243881.htm"
+          },
+          {
+            "title": "Nghị định 58/2020/NĐ-CP về quỹ TNLĐ-BNN",
+            "url": "https://vanban.chinhphu.vn/?docid=200108&pageid=27160"
+          },
+          {
+            "title": "Nghị định 424/2026/NĐ-CP áp dụng từ 01/02/2027",
+            "url": "https://vanban.chinhphu.vn/?docid=220428&pageid=27160"
+          }
+        ]
+      }
+    },
+    {
+      "sourceId": "LAW-BHYT",
+      "file": "chunks/LAW-BHYT.md",
+      "title": "BHYT theo hợp đồng lao động",
+      "roles": [
+        "KT"
+      ],
+      "requiredPermissions": [
+        "payroll.read"
+      ],
+      "label": "VERIFIED",
+      "actions": [
+        "KT_PAYROLL"
+      ],
+      "pageKeys": [
+        "payroll"
+      ],
+      "keywords": [
+        "BHYT",
+        "bảo hiểm y tế",
+        "thẻ bảo hiểm y tế"
+      ],
+      "handbookOnly": true,
+      "handbook": {
+        "kind": "policy",
+        "category": "payroll",
+        "scope": "Lao động hưởng lương tại doanh nghiệp Việt Nam",
+        "version": "2026-12-07",
+        "references": [
+          {
+            "title": "Luật 51/2024/QH15 sửa đổi Luật Bảo hiểm y tế",
+            "url": "https://vanban.chinhphu.vn/?docid=212479&pageid=27160"
+          },
+          {
+            "title": "Nghị định 188/2025/NĐ-CP, Điều 6 về mức đóng",
+            "url": "https://vanban.chinhphu.vn/?docid=214515&pageid=27160"
+          },
+          {
+            "title": "Luật BHXH 41/2024/QH15, Điều 2 và Điều 31–34",
+            "url": "https://xaydungchinhsach.chinhphu.vn/toan-van-luat-so-41-2024-qh15-bao-hiem-xa-hoi-119240723163650489.htm"
+          },
+          {
+            "title": "Nghị định 161/2026/NĐ-CP về mức lương cơ sở từ 01/07/2026",
+            "url": "https://xaydungchinhsach.chinhphu.vn/tu-01-7-chinh-phu-tang-luong-co-so-119260517100243881.htm"
+          }
+        ]
+      }
+    },
+    {
+      "sourceId": "LAW-BHTN",
+      "file": "chunks/LAW-BHTN.md",
+      "title": "BHTN và trần đóng theo vùng",
+      "roles": [
+        "KT"
+      ],
+      "requiredPermissions": [
+        "payroll.read"
+      ],
+      "label": "VERIFIED",
+      "actions": [
+        "KT_PAYROLL"
+      ],
+      "pageKeys": [
+        "payroll"
+      ],
+      "keywords": [
+        "BHTN",
+        "bảo hiểm thất nghiệp",
+        "trần đóng"
+      ],
+      "handbookOnly": true,
+      "handbook": {
+        "kind": "policy",
+        "category": "payroll",
+        "scope": "Lao động hưởng lương tại doanh nghiệp Việt Nam",
+        "version": "2026-12-07",
+        "references": [
+          {
+            "title": "Luật Việc làm 74/2025/QH15, Điều 31, 33 và 34",
+            "url": "https://xaydungchinhsach.chinhphu.vn/toan-van-luat-viec-lam-119250711173403835.htm"
+          },
+          {
+            "title": "Nghị định 374/2025/NĐ-CP về bảo hiểm thất nghiệp",
+            "url": "https://vanban.chinhphu.vn/?docid=216493&pageid=27160"
+          },
+          {
+            "title": "Nghị định 293/2025/NĐ-CP và phụ lục địa bàn áp dụng",
+            "url": "https://xaydungchinhsach.chinhphu.vn/nghi-dinh-so-293-2025-nd-cp-quy-dinh-muc-luong-toi-thieu-doi-voi-nguoi-lao-dong-lam-viec-theo-hop-dong-lao-dong-119251110172808433.htm"
+          }
+        ]
+      }
+    },
+    {
+      "sourceId": "LAW-KPCD",
+      "file": "chunks/LAW-KPCD.md",
+      "title": "Kinh phí công đoàn và đoàn phí của đoàn viên",
+      "roles": [
+        "KT"
+      ],
+      "requiredPermissions": [
+        "payroll.read"
+      ],
+      "label": "VERIFIED",
+      "actions": [
+        "KT_PAYROLL"
+      ],
+      "pageKeys": [
+        "payroll"
+      ],
+      "keywords": [
+        "KPCĐ",
+        "KPCD",
+        "kinh phí công đoàn",
+        "đoàn phí"
+      ],
+      "handbookOnly": true,
+      "handbook": {
+        "kind": "policy",
+        "category": "payroll",
+        "scope": "Lao động hưởng lương tại doanh nghiệp Việt Nam",
+        "version": "2026-12-07",
+        "references": [
+          {
+            "title": "Luật Công đoàn 50/2024/QH15, Điều 29–30",
+            "url": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2025/01/luat50.pdf"
+          },
+          {
+            "title": "Nghị định 105/2026/NĐ-CP về tài chính công đoàn (Luật Công đoàn đã sửa đổi theo Luật 97/2025/QH15)",
+            "url": "https://vanban.chinhphu.vn/?docid=217500&pageid=27160"
+          },
+          {
+            "title": "Bộ Tài chính giải thích Quyết định 61/QĐ-TLĐ về đoàn phí",
+            "url": "https://mof.gov.vn/cong-doan/trao-doi-hoi-dap-1/dieu-chinh-giam-muc-dong-doan-phi-cong-doan"
+          },
+          {
+            "title": "Nghị định 161/2026/NĐ-CP về mức lương cơ sở từ 01/07/2026",
+            "url": "https://xaydungchinhsach.chinhphu.vn/tu-01-7-chinh-phu-tang-luong-co-so-119260517100243881.htm"
+          }
+        ]
+      }
+    },
+    {
+      "sourceId": "LAW-TNCN",
+      "file": "chunks/LAW-TNCN.md",
+      "title": "Thuế TNCN từ lương, thưởng và giảm trừ gia cảnh",
+      "roles": [
+        "KT"
+      ],
+      "requiredPermissions": [
+        "payroll.read"
+      ],
+      "label": "VERIFIED",
+      "actions": [
+        "KT_PAYROLL"
+      ],
+      "pageKeys": [
+        "payroll"
+      ],
+      "keywords": [
+        "TNCN",
+        "thuế thu nhập cá nhân",
+        "biểu thuế",
+        "người phụ thuộc",
+        "không cư trú"
+      ],
+      "handbookOnly": true,
+      "handbook": {
+        "kind": "policy",
+        "category": "payroll",
+        "scope": "Lao động hưởng lương tại doanh nghiệp Việt Nam",
+        "version": "2026-12-07",
+        "references": [
+          {
+            "title": "Luật Thuế thu nhập cá nhân 109/2025/QH15",
+            "url": "https://vanban.chinhphu.vn/?docid=216495&pageid=27160"
+          },
+          {
+            "title": "Nghị định 253/2026/NĐ-CP hướng dẫn thuế TNCN",
+            "url": "https://vanban.chinhphu.vn/?docid=218684&pageid=27160"
+          },
+          {
+            "title": "Nghị quyết 110/2025/UBTVQH15 về giảm trừ gia cảnh",
+            "url": "https://vanban.chinhphu.vn/?docid=215927&pageid=27160"
+          },
+          {
+            "title": "Thông tư 87/2026/TT-BTC hướng dẫn thuế TNCN",
+            "url": "https://vanban.chinhphu.vn/?docid=218772&pageid=27160"
+          }
+        ]
+      }
+    },
+    {
+      "sourceId": "LAW-THUE-KY",
+      "file": "chunks/LAW-THUE-KY.md",
+      "title": "Thuế theo kỳ chi trả, khoản miễn và quyết toán năm",
+      "roles": [
+        "KT"
+      ],
+      "requiredPermissions": [
+        "payroll.read"
+      ],
+      "label": "VERIFIED",
+      "actions": [
+        "KT_PAYROLL"
+      ],
+      "pageKeys": [
+        "payroll"
+      ],
+      "keywords": [
+        "quyết toán",
+        "miễn thuế",
+        "tạm khấu trừ",
+        "ăn giữa ca",
+        "hợp đồng dưới 3 tháng"
+      ],
+      "handbookOnly": true,
+      "handbook": {
+        "kind": "policy",
+        "category": "payroll",
+        "scope": "Lao động hưởng lương tại doanh nghiệp Việt Nam",
+        "version": "2026-12-07",
+        "references": [
+          {
+            "title": "Luật Thuế thu nhập cá nhân 109/2025/QH15",
+            "url": "https://vanban.chinhphu.vn/?docid=216495&pageid=27160"
+          },
+          {
+            "title": "Nghị định 253/2026/NĐ-CP hướng dẫn thuế TNCN",
+            "url": "https://vanban.chinhphu.vn/?docid=218684&pageid=27160"
+          },
+          {
+            "title": "Thông tư 87/2026/TT-BTC hướng dẫn thuế TNCN",
+            "url": "https://vanban.chinhphu.vn/?docid=218772&pageid=27160"
+          },
+          {
+            "title": "Thông tư 111/2013/TT-BTC dùng để đối chiếu kỳ lịch sử",
+            "url": "https://chinhphu.vn/?docid=169566&pageid=27160"
+          },
+          {
+            "title": "Hướng dẫn khấu trừ theo Điều 50 Nghị định 253/2026/NĐ-CP",
+            "url": "https://xaydungchinhsach.chinhphu.vn/quy-dinh-moi-ve-khau-tru-thue-thu-nhap-ca-nhan-119260703150410707.htm"
+          }
+        ]
+      }
+    },
+    {
+      "sourceId": "LAW-TANG-CA",
+      "file": "chunks/LAW-TANG-CA.md",
+      "title": "Tiền làm thêm giờ, làm đêm và ngày lễ",
+      "roles": [
+        "KT"
+      ],
+      "requiredPermissions": [
+        "payroll.read"
+      ],
+      "label": "VERIFIED",
+      "actions": [
+        "KT_PAYROLL"
+      ],
+      "pageKeys": [
+        "payroll"
+      ],
+      "keywords": [
+        "làm thêm",
+        "OT",
+        "ca đêm",
+        "ngày lễ"
+      ],
+      "handbookOnly": true,
+      "handbook": {
+        "kind": "policy",
+        "category": "payroll",
+        "scope": "Lao động hưởng lương tại doanh nghiệp Việt Nam",
+        "version": "2026-12-07",
+        "references": [
+          {
+            "title": "Bộ luật Lao động 45/2019/QH14",
+            "url": "https://vanban.chinhphu.vn/?docid=198540&pageid=27160"
+          },
+          {
+            "title": "Nghị định 145/2020/NĐ-CP hướng dẫn Bộ luật Lao động",
+            "url": "https://congbao.chinhphu.vn/tai-ve-van-ban-so-145-2020-nd-cp-32732-33806?format=pdf"
+          },
+          {
+            "title": "Nghị định 253/2026/NĐ-CP hướng dẫn thuế TNCN",
+            "url": "https://vanban.chinhphu.vn/?docid=218684&pageid=27160"
+          }
+        ]
+      }
+    },
+    {
+      "sourceId": "LAW-PHEP",
+      "file": "chunks/LAW-PHEP.md",
+      "title": "Tiền phép, thâm niên và trợ cấp khi thôi việc",
+      "roles": [
+        "KT"
+      ],
+      "requiredPermissions": [
+        "payroll.read"
+      ],
+      "label": "VERIFIED",
+      "actions": [
+        "KT_PAYROLL"
+      ],
+      "pageKeys": [
+        "payroll"
+      ],
+      "keywords": [
+        "phép năm",
+        "thâm niên",
+        "trợ cấp thôi việc",
+        "mất việc"
+      ],
+      "handbookOnly": true,
+      "handbook": {
+        "kind": "policy",
+        "category": "payroll",
+        "scope": "Lao động hưởng lương tại doanh nghiệp Việt Nam",
+        "version": "2026-12-07",
+        "references": [
+          {
+            "title": "Bộ luật Lao động 45/2019/QH14",
+            "url": "https://vanban.chinhphu.vn/?docid=198540&pageid=27160"
+          },
+          {
+            "title": "Nghị định 145/2020/NĐ-CP hướng dẫn Bộ luật Lao động",
+            "url": "https://congbao.chinhphu.vn/tai-ve-van-ban-so-145-2020-nd-cp-32732-33806?format=pdf"
+          },
+          {
+            "title": "Nghị định 253/2026/NĐ-CP hướng dẫn thuế TNCN",
+            "url": "https://vanban.chinhphu.vn/?docid=218684&pageid=27160"
+          }
+        ]
+      }
+    },
+    {
+      "sourceId": "LAW-KHAU-TRU",
+      "file": "chunks/LAW-KHAU-TRU.md",
+      "title": "Khấu trừ lương, bồi thường và xử lý vi phạm",
+      "roles": [
+        "KT"
+      ],
+      "requiredPermissions": [
+        "payroll.read"
+      ],
+      "label": "VERIFIED",
+      "actions": [
+        "KT_PAYROLL"
+      ],
+      "pageKeys": [
+        "payroll"
+      ],
+      "keywords": [
+        "khấu trừ",
+        "kỷ luật",
+        "bồi thường",
+        "xử phạt",
+        "đi muộn"
+      ],
+      "handbookOnly": true,
+      "handbook": {
+        "kind": "policy",
+        "category": "payroll",
+        "scope": "Lao động hưởng lương tại doanh nghiệp Việt Nam",
+        "version": "2026-12-07",
+        "references": [
+          {
+            "title": "Bộ luật Lao động 45/2019/QH14",
+            "url": "https://vanban.chinhphu.vn/?docid=198540&pageid=27160"
+          },
+          {
+            "title": "Nghị định 145/2020/NĐ-CP hướng dẫn Bộ luật Lao động",
+            "url": "https://congbao.chinhphu.vn/tai-ve-van-ban-so-145-2020-nd-cp-32732-33806?format=pdf"
+          },
+          {
+            "title": "Nghị định 283/2026/NĐ-CP về xử phạt vi phạm hành chính trong lĩnh vực lao động và BHXH",
+            "url": "https://vanban.chinhphu.vn/?docid=218871&pageid=27160"
+          }
+        ]
+      }
+    },
+    {
       "sourceId": "DRAFT-01",
       "file": "chunks/DRAFT-01.md",
       "title": "Ghi chú thưởng đột xuất (chưa duyệt)",

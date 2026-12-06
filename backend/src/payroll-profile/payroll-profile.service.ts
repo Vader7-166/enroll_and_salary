@@ -8,7 +8,10 @@ import type { AuthUser } from "../auth/auth.types";
 import { blindIndex, cipherText, maskValue, plainText } from "../common/data-crypto";
 import { PrismaService } from "../database/prisma.service";
 import { effectiveAt, ScopeService } from "../organization/scope.service";
-import type { BankAccountDto, DependentDto, DependentVersionDto, IdentityDto, SpecialStatusDto, TaxProfileDto } from "./payroll-profile.dto";
+import { PayrollSourceEvents } from "../payroll-events/payroll-source-events.service";
+import { unitSegments } from "../salary-decisions/salary-timeline";
+import { monthRange } from "../social-insurance/social-insurance.service";
+import type { BankAccountDto, DependentDto, DependentVersionDto, EndUnionMembershipDto, IdentityDto, SpecialStatusDto, TaxProfileDto } from "./payroll-profile.dto";
 
 type Db = Prisma.TransactionClient;
 type Dated = { id: string; effectiveFrom: Date; effectiveTo: Date | null };
@@ -66,7 +69,7 @@ export interface PayrollProfileSnapshot {
 export class PayrollProfileService {
   private readonly key: Buffer;
 
-  constructor(private readonly prisma: PrismaService, private readonly scope: ScopeService, private readonly audit: AuditService, config: ConfigService) {
+  constructor(private readonly prisma: PrismaService, private readonly scope: ScopeService, private readonly audit: AuditService, private readonly events: PayrollSourceEvents, config: ConfigService) {
     this.key = Buffer.from(config.getOrThrow<string>("HR_DATA_KEY"), "base64");
   }
 
@@ -236,8 +239,52 @@ export class PayrollProfileService {
       const closed = await this.placeDated(rows, from, to, (id, effectiveTo) => db.employeeSpecialStatus.update({ where: { id }, data: { effectiveTo } }));
       const row = await db.employeeSpecialStatus.create({ data: { employeeId, statusType: dto.statusType, workPermitNumber: permit, permitExpiry: dto.permitExpiry ? date(dto.permitExpiry, "Thời hạn giấy phép") : null, reference: dto.reference.trim(), reason: dto.reason.trim(), dataStatus: dto.dataStatus, effectiveFrom: from, effectiveTo: to, createdById: user.id } });
       await this.audit.record({ actorId: user.id, entityType: "employee_special_status", entityId: row.id, action: "CREATE_VERSION", result: "SUCCESS", newValue: { employeeId, statusType: row.statusType, effectiveFrom: dto.effectiveFrom, effectiveTo: dto.effectiveTo ?? null, closedId: closed, reason: row.reason }, ipAddress: ip }, db);
+      if (row.statusType === "UNION_MEMBER") {
+        // A new version may close an open predecessor, changing the evidence even when membership continues.
+        await this.membershipChanged(db, employeeId, from, closed ? null : to, user.id, "Ghi nhận tư cách đoàn viên");
+      }
       return { id: row.id, closedId: closed };
     });
+  }
+
+  async endUnionMembership(user: AuthUser, employeeId: string, statusId: string, dto: EndUnionMembershipDto, ip?: string) {
+    await this.assertEmployee(user, "payroll.profile.manage", employeeId, ip);
+    const to = date(dto.effectiveTo, "Ngày hết hiệu lực");
+    return this.transaction(employeeId, async db => {
+      await this.assertEmployee(user, "payroll.profile.manage", employeeId, ip, db);
+      const row = await db.employeeSpecialStatus.findFirst({ where: { id: statusId, employeeId, statusType: "UNION_MEMBER" }, select: { effectiveFrom: true, effectiveTo: true } });
+      if (!row) throw new NotFoundException("Không tìm thấy hồ sơ đoàn viên công đoàn.");
+      if (row.effectiveTo) fail("conflict", "MEMBERSHIP_ALREADY_CLOSED", "Hồ sơ đoàn viên đã có ngày kết thúc.");
+      if (to < row.effectiveFrom) fail("bad", "EFFECTIVE_RANGE_INVALID", "Ngày kết thúc hiệu lực phải từ ngày bắt đầu trở đi.");
+      await db.employeeSpecialStatus.update({ where: { id: statusId }, data: { effectiveTo: to } });
+      await this.audit.record({ actorId: user.id, entityType: "employee_special_status", entityId: statusId, action: "END_MEMBERSHIP", result: "SUCCESS", oldValue: { effectiveTo: null }, newValue: { employeeId, effectiveTo: dto.effectiveTo, reference: dto.reference.trim(), reason: dto.reason.trim() }, ipAddress: ip }, db);
+      await this.membershipChanged(db, employeeId, new Date(to.getTime() + DAY), null, user.id, "Kết thúc tư cách đoàn viên");
+      return { id: statusId, effectiveTo: dto.effectiveTo };
+    });
+  }
+
+  private async membershipChanged(db: Db, employeeId: string, from: Date, to: Date | null, actorId: string, reason: string) {
+    const firstMonth = monthRange(key(from).slice(0, 7)).from;
+    const lastMonth = to ? monthRange(key(to).slice(0, 7)).to : undefined;
+    const sheets = await db.payrollSheet.findMany({
+      where: { status: "APPROVED", payrollPeriod: { status: "OPEN", dateTo: { gte: firstMonth, lte: lastMonth } }, employees: { some: { employeeId } } },
+      select: { id: true, payrollPeriod: { select: { dateTo: true } } },
+    });
+    const coveredDays = new Map<string, string>();
+    const firstDay = key(from), lastDay = to && key(to);
+    for (const sheet of sheets) {
+      const month = key(sheet.payrollPeriod.dateTo).slice(0, 7);
+      let coveredDay = coveredDays.get(month);
+      if (!coveredDay) {
+        const range = monthRange(month);
+        const unit = (await unitSegments(db, employeeId, range.from, range.to)).at(-1);
+        coveredDay = unit?.to ?? key(range.to);
+        coveredDays.set(month, coveredDay);
+      }
+      if (coveredDay >= firstDay && (!lastDay || coveredDay <= lastDay)) {
+        await this.events.returnToDraft(db, sheet.id, actorId, "UNION_MEMBERSHIP: " + reason, "AUTO_DRAFT");
+      }
+    }
   }
 
   private dependentData(dto: DependentDto) {

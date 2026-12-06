@@ -59,6 +59,10 @@ function ArticleReader({ article, role, allowedRoutes, onNavigate }: {
         <Title id="handbook-notes-title" level={3}>Lưu ý</Title>
         <ul>{article.notes.map((note, index) => <li key={index}>{note}</li>)}</ul>
       </section>}
+      {!!article.references?.length && <section aria-labelledby="handbook-references-title">
+        <Title id="handbook-references-title" level={3}>Văn bản và nguồn đối chiếu</Title>
+        <ul>{article.references.map(ref => <li key={ref.url}><a href={ref.url} target="_blank" rel="noopener noreferrer">{ref.title}</a></li>)}</ul>
+      </section>}
       {actions.length > 0 && <Space className="handbook-actions" wrap>
         {actions.map(action => <Button key={action.actionKey} type="primary" icon={<ArrowRightOutlined aria-hidden="true" />}
           onClick={() => onNavigate(action.route)}>Mở {action.label.split(" → ")[0]}</Button>)}
@@ -87,7 +91,7 @@ export function HandbookWorkspace({ user, allowedRoutes, onNavigate }: {
   const routeSet = useMemo(() => new Set(allowedRoutes), [allowedRoutes]);
   const indexed = useMemo(() => (catalog.data?.items ?? []).map(article => ({
     article,
-    searchText: fold([article.title, article.overview, ...article.steps, ...article.notes, ...article.keywords].join(" ")),
+    searchText: fold([article.title, article.overview, ...article.steps, ...article.notes, ...article.keywords, ...(article.references ?? []).map(ref => ref.title)].join(" ")),
   })), [catalog.data]);
   const matching = useMemo(() => {
     const words = fold(search.trim()).split(/\s+/).filter(Boolean);

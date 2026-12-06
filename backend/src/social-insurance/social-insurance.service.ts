@@ -25,7 +25,7 @@ export function monthRange(month: string) {
 }
 function rateView(row: InsuranceRate) {
   return { id: row.id, insuranceType: row.insuranceType, regionCode: row.regionCode, employeeRate: row.employeeRate.toString(), employerRate: row.employerRate.toString(), fundDetail: row.fundDetail,
-    floorRegionalMinimum: row.floorRegionalMinimum, capReference: row.capReference, capMultiplier: row.capMultiplier?.toString() ?? null, legalBasis: row.legalBasis, status: row.status,
+    capReference: row.capReference, capMultiplier: row.capMultiplier?.toString() ?? null, legalBasis: row.legalBasis, status: row.status,
     effectiveFrom: key(row.effectiveFrom), effectiveTo: row.effectiveTo ? key(row.effectiveTo) : null };
 }
 
@@ -61,7 +61,7 @@ export class SocialInsuranceService {
       const overlap = rows.find(row => row.id !== closable?.id && (row.effectiveTo === null || row.effectiveTo >= from));
       if (overlap) fail("conflict", "EFFECTIVE_OVERLAP", `Mức đóng ${dto.insuranceType} chồng với bản từ ${key(overlap.effectiveFrom)}.`, { overlappingId: overlap.id });
       if (closable) await db.insuranceRate.update({ where: { id: closable.id }, data: { effectiveTo: new Date(from.getTime() - DAY) } });
-      const row = await db.insuranceRate.create({ data: { insuranceType: dto.insuranceType, regionCode: dto.regionCode ?? null, employeeRate: new Prisma.Decimal(dto.employeeRate), employerRate: new Prisma.Decimal(dto.employerRate), fundDetail: (dto.fundDetail ?? {}) as Prisma.InputJsonValue, floorRegionalMinimum: dto.floorRegionalMinimum, capReference: dto.capReference, capMultiplier: dto.capMultiplier ? new Prisma.Decimal(dto.capMultiplier) : null, legalBasis: legalBasis!, status: dto.status, effectiveFrom: from, createdById: user.id } });
+      const row = await db.insuranceRate.create({ data: { insuranceType: dto.insuranceType, regionCode: dto.regionCode ?? null, employeeRate: new Prisma.Decimal(dto.employeeRate), employerRate: new Prisma.Decimal(dto.employerRate), fundDetail: (dto.fundDetail ?? {}) as Prisma.InputJsonValue, capReference: dto.capReference, capMultiplier: dto.capMultiplier ? new Prisma.Decimal(dto.capMultiplier) : null, legalBasis: legalBasis!, status: dto.status, effectiveFrom: from, createdById: user.id } });
       await this.events.changed(db, { all: true, source: "INSURANCE_RATE", reason: row.insuranceType + " từ " + dto.effectiveFrom, actorId: user.id });
       await this.audit.record({ actorId: user.id, entityType: "insurance_rate", entityId: row.id, action: "CREATE_VERSION", result: "SUCCESS", oldValue: closable ? rateView(closable) : undefined, newValue: rateView(row), ipAddress: ip }, db);
       return { rate: rateView(row), closedId: closable?.id ?? null };
@@ -94,6 +94,8 @@ export class SocialInsuranceService {
       unitSegments(db, employeeId, from, to),
     ]);
     const unit = units.at(-1) ?? null;
+    // Rates, contribution bases and union membership use the month's last covered day.
+    const asOf = unit ? new Date(unit.to + "T00:00:00Z") : to;
     const threshold = await this.parameter(db, "UNPAID_LEAVE_INSURANCE_EXEMPT_DAYS", unit?.siteId ?? null, unit?.wageRegionCode ?? null, to);
     let unpaidLeaveDays = new Decimal(0);
     for (const leave of leaves) for (const line of ((leave.snapshot as { lines?: Array<{ workDate: string; isPaid: boolean; holiday?: boolean; days?: string }> }).lines ?? []))
@@ -104,10 +106,8 @@ export class SocialInsuranceService {
     // no built-in default decides who stops contributing, and no exemption is granted on a threshold nobody declared.
     if (!threshold) missing.push("UNPAID_LEAVE_INSURANCE_EXEMPT_DAYS");
     if (!unit?.wageRegionCode) missing.push("WORK_LOCATION");
-    const regionalMinimum = unit?.wageRegionCode ? await this.parameter(db, "MIN_WAGE_MONTH_" + unit.wageRegionCode, unit.siteId, unit.wageRegionCode, to) : null;
+    const regionalMinimum = unit?.wageRegionCode ? await this.parameter(db, "MIN_WAGE_MONTH_" + unit.wageRegionCode, unit.siteId, unit.wageRegionCode, asOf) : null;
     if (!regionalMinimum) missing.push("MIN_WAGE_MONTH");
-    // Insurable salary uses the amounts in force on the month's last covered day (raise mid-month counts for the month).
-    const asOf = unit ? new Date(Date.parse(unit.to + "T00:00:00Z")) : to;
     const segments = (await salaryTimeline(db, this.key, employeeId, from, to)).filter(segment => segment.from <= key(asOf) && segment.to >= key(asOf));
     const componentIds = segments.map(segment => segment.componentId).filter((id): id is string => !!id);
     const versions = await db.salaryComponentVersion.findMany({ where: { componentId: { in: componentIds }, ...effectiveAt(asOf) } });
@@ -116,9 +116,9 @@ export class SocialInsuranceService {
       ...extra,
     ];
     if (segments.some(segment => segment.componentId === null && segment.salaryBasis === "HOURLY")) missing.push("HOURLY_AGREED_SALARY");
-    const trained = statuses.some(status => status.statusType === "VOCATIONAL_TRAINED" && status.effectiveFrom <= asOf && (!status.effectiveTo || status.effectiveTo >= asOf));
-    const addon = trained ? await this.parameter(db, "INSURANCE_TRAINED_FLOOR_ADDON", unit?.siteId ?? null, unit?.wageRegionCode ?? null, asOf) : null;
+    const unionMembershipId = statuses.find(status => status.statusType === "UNION_MEMBER" && status.effectiveFrom <= asOf && (!status.effectiveTo || status.effectiveTo >= asOf))?.id ?? null;
     const baseSalary = await this.parameter(db, "BASE_SALARY_MONTH", unit?.siteId ?? null, unit?.wageRegionCode ?? null, asOf);
+    if (!baseSalary) missing.push("BASE_SALARY_MONTH");
     const rates = {} as Record<InsuranceKind | "KPCD", (RateInput & { row: InsuranceRate }) | null>;
     for (const kind of ["BHXH", "BHYT", "BHTN", "KPCD"] as const) rates[kind] = await this.rateFor(db, kind, unit?.wageRegionCode ?? null, asOf);
     const caps = {} as Record<InsuranceKind, string | null>;
@@ -129,13 +129,20 @@ export class SocialInsuranceService {
       if (rate.capReference !== "NONE" && !reference) missing.push("CAP_REFERENCE_" + kind);
       caps[kind] = rate.capReference === "NONE" || !reference ? null : new Decimal(reference).times(rate.capMultiplier!.toString()).toString();
     }
-    const salary = regionalMinimum ? insurableSalary({ components, regionalMinimum: regionalMinimum.value, trainedAddon: addon?.value ?? null, caps }) : null;
-    const [unionRate, unionCap] = await Promise.all([this.parameter(db, "UNION_FEE_RATE", unit?.siteId ?? null, unit?.wageRegionCode ?? null, asOf), this.parameter(db, "UNION_FEE_CAP", unit?.siteId ?? null, unit?.wageRegionCode ?? null, asOf)]);
+    const salary = baseSalary ? insurableSalary({ components, referenceSalary: baseSalary.value, caps }) : null;
+    const [unionRate, unionCap] = unionMembershipId && eligibility.eligible.BHXH ? await Promise.all([
+      this.parameter(db, "UNION_FEE_RATE", unit?.siteId ?? null, unit?.wageRegionCode ?? null, asOf),
+      this.parameter(db, "UNION_FEE_CAP", unit?.siteId ?? null, unit?.wageRegionCode ?? null, asOf),
+    ]) : [null, null];
+    if (unionMembershipId && eligibility.eligible.BHXH) {
+      if (!unionRate) missing.push("UNION_FEE_RATE");
+      if (!unionCap) missing.push("UNION_FEE_CAP");
+    }
     const cp07 = checkCp07(eligibility, salary && new Decimal(salary.raw).gt(0) && !missing.length ? salary : null);
-    const contribution = salary && !cp07 ? insuranceContribution({ eligibility, salary, rates: { BHXH: rates.BHXH, BHYT: rates.BHYT, BHTN: rates.BHTN, KPCD: rates.KPCD }, unionFee: unionRate && unionCap ? { rate: unionRate.value, cap: unionCap.value, parameterIds: [unionRate.id, unionCap.id] } : null, rounding: { scale: 0 } }) : null;
+    const contribution = salary && !cp07 ? insuranceContribution({ eligibility, salary, rates: { BHXH: rates.BHXH, BHYT: rates.BHYT, BHTN: rates.BHTN, KPCD: rates.KPCD }, unionFee: unionRate && unionCap ? { rate: unionRate.value, cap: unionCap.value } : null, rounding: { scale: 0 } }) : null;
     return {
-      employeeId, month, eligibility, unit, unpaidLeaveDays: unpaidLeaveDays.toString(), trained, missing, cp07, salary, contribution,
-      parameters: { regionalMinimum, baseSalary, trainedAddon: addon, unionRate, unionCap, threshold },
+      employeeId, month, eligibility, unit, unpaidLeaveDays: unpaidLeaveDays.toString(), unionMembershipId, missing, cp07, salary, contribution,
+      parameters: { regionalMinimum, baseSalary, unionRate, unionCap, threshold },
       rates: Object.fromEntries(Object.entries(rates).map(([kind, rate]) => [kind, rate ? rateView(rate.row) : null])),
     };
   }
