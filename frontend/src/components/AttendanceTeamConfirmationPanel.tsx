@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import type { HTMLAttributes } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Checkbox, Descriptions, Empty, Input, Modal, Select, Space, Spin, Table, Tag, Typography } from "antd";
+import { Alert, Button, Checkbox, Collapse, Descriptions, Empty, Input, Modal, Select, Space, Spin, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import type { AuthUser } from "../api/hrtp";
 import { ApiError, errorMessage } from "../api/client";
 import { attendanceConfirmationsApi } from "../api/attendance-confirmations";
 import type { SourceCoverageInput, TeamConfirmationCorrection, TeamConfirmationDay, TeamConfirmationIssue, TeamConfirmationOvertime, TeamConfirmationReview } from "../api/attendance-confirmations";
 import { TechnicalDetails } from "./TechnicalDetails";
+import { FLAG_LABELS, IssueBucketSummary, partitionIssues } from "./IssueBuckets";
+import { ConfirmationSteps, WarningDigest, pendingStepCount, shortDate, vnToday } from "./TeamConfirmationGuide";
 import { formatMinutes } from "../format";
 import { unitSearchProps } from "../search";
 
@@ -49,10 +51,6 @@ const ISSUE_PRESENTATIONS: Record<string, IssuePresentation> = {
 const STATUS_LABELS: Record<string, string> = {
   DRAFT: "Nháp", PENDING: "Chờ duyệt", APPROVED: "Đã duyệt", RETURNED: "Trả lại", REJECTED: "Từ chối", CANCELLED: "Đã hủy",
   ACCEPTED: "Đã tiếp nhận", ACCEPTED_WITH_EXCEPTIONS: "Đã tiếp nhận có ngoại lệ", PROCESSING: "Đang xử lý", FAILED: "Lỗi xử lý",
-};
-
-const FLAG_LABELS: Record<string, string> = {
-  MISSING_IN: "Thiếu lượt vào", MISSING_OUT: "Thiếu lượt ra", MISSING_PUNCH: "Thiếu lượt quẹt", LATE: "Đi muộn", EARLY: "Về sớm", ABSENT: "Vắng mặt", AMBIGUOUS: "Mơ hồ", UNAPPROVED_WORK: "Làm ngoài khoảng duyệt", APPROVED_NOT_WORKED: "Đã duyệt nhưng thiếu giờ thực tế", UNMATCHED_PUNCH: "Lượt quẹt chưa xác định", AWAITING_PUNCHES: "Chờ lượt quẹt", INVALID_PAIR: "Cặp quẹt không hợp lệ",
 };
 
 function TableBody(props: HTMLAttributes<HTMLTableSectionElement>) {
@@ -99,8 +97,9 @@ function issues(
 ) {
   if (!items.length) return <Text type="secondary">{empty}</Text>;
   const people = new Map(review.snapshot.roster.map(person => [person.id, person]));
+  const { single, buckets, largeUnapproved } = partitionIssues(items);
   const grouped = new Map<string, { item: TeamConfirmationIssue; sourceIds: string[]; count: number; records: TeamConfirmationIssue[] }>();
-  for (const item of items) {
+  for (const item of single) {
     const groupKey = `${item.code}\u0000${item.employeeId ?? ""}\u0000${item.workDate ?? ""}`;
     const group = grouped.get(groupKey);
     if (group) {
@@ -129,12 +128,20 @@ function issues(
       <div><Text strong>{presentation.action}</Text></div>
       <div><Text type="secondary">Phụ trách: {presentation.owner}{relatedPeople.length ? ` · ${relatedPeople.map(person => `${person.code} · ${person.fullName}`).join("; ")}` : ""}{relatedDates.length ? ` · Ngày công ${relatedDates.join(", ")}` : ""}{group.count > 1 ? ` · ${group.count} trường hợp` : ""}</Text></div>
       {relatedFlags.length > 0 && <div>{[...new Set(relatedFlags)].map(flag => <Tag key={flag}>{FLAG_LABELS[flag] ?? "Ngoại lệ cần rà soát"}</Tag>)}</div>}
+      {group.item.code === "OVERTIME_EXCEPTION" && (group.item.minutes ?? 0) > 0 && <div>Làm ngoài khoảng OT đã duyệt {minutes(group.item.minutes!)}: không được tính OT. Kiểm tra đây có phải làm thêm thật nhưng chưa lập đề nghị OT.</div>}
       {group.item.code === "COLLECTION_WINDOW_OPEN" && <div>Thu nhận đến {vietnamTime(review.collection.until)}.</div>}
       {presentation.target && onNavigate && (presentation.target !== "raw" || canViewRaw) && <Button type="link" size="small" onClick={() => onNavigate(presentation.target!, person?.code, sourceId)}>{presentation.button}</Button>}
       <TechnicalDetails title={group.records.length > 1 ? `Chi tiết kỹ thuật ${group.records.length} nguồn` : "Chi tiết kỹ thuật nguồn"}>
         {group.records.map((record, recordIndex) => <div key={`${record.code}-${record.sourceId ?? recordIndex}`}>{issueDetails(record, recordIndex)}</div>)}
       </TechnicalDetails>
     </li>;
+  })}{buckets.map(bucket => {
+    const presentation = ISSUE_PRESENTATIONS[bucket.code];
+    return <IssueBucketSummary key={bucket.key} bucket={bucket} color={type === "error" ? "error" : "warning"} largeUnapproved={largeUnapproved}
+      title={bucket.routine ? "Làm ngoài khoảng duyệt" : presentation?.title ?? "Vấn đề cần rà soát"}
+      person={item => { const person = item.employeeId ? people.get(item.employeeId) : undefined; return person && `${person.code} · ${person.fullName}`; }}
+      footer={<>{presentation && !bucket.routine && <div><Text type="secondary">{presentation.action} Phụ trách: {presentation.owner}.</Text></div>}
+        {presentation?.target && onNavigate && (presentation.target !== "raw" || canViewRaw) && <Button type="link" size="small" onClick={() => onNavigate(presentation.target!)}>{presentation.button}</Button>}</>} />;
   })}</ul>;
 }
 
@@ -199,7 +206,6 @@ export function AttendanceTeamConfirmationPanel({ user, periodId, onNavigate }: 
   const [modal, contextHolder] = Modal.useModal();
   const [teamId, setTeamId] = useState<string>();
   const [reviewed, setReviewed] = useState(false);
-  const [warningsAcknowledged, setWarningsAcknowledged] = useState(false);
   const [note, setNote] = useState("");
   const [coveredFrom, setCoveredFrom] = useState("");
   const [coveredUntil, setCoveredUntil] = useState("");
@@ -218,7 +224,6 @@ export function AttendanceTeamConfirmationPanel({ user, periodId, onNavigate }: 
 
   const resetAcknowledgements = () => {
     setReviewed(false);
-    setWarningsAcknowledged(false);
     setNote("");
   };
   const resetCoverage = () => {
@@ -273,7 +278,7 @@ export function AttendanceTeamConfirmationPanel({ user, periodId, onNavigate }: 
       revision: review.data!.revision,
       sourceHash: review.data!.sourceHash,
       reviewed: true,
-      acknowledgeWarnings: warningsAcknowledged,
+      acknowledgeWarnings: true,
       note: note.trim() || undefined,
     }),
     onSuccess: () => {
@@ -303,7 +308,7 @@ export function AttendanceTeamConfirmationPanel({ user, periodId, onNavigate }: 
 
   const current = review.data;
   const coverageFormValid = Boolean(vietnamLocalOffset(coveredFrom) && vietnamLocalOffset(coveredUntil) && reference.trim() && reason.trim());
-  const canSubmit = Boolean(isTT && current?.canConfirm && reviewed && warningsAcknowledged && !confirm.isPending);
+  const canSubmit = Boolean(isTT && current?.canConfirm && reviewed && !confirm.isPending);
 
   return <section className="team-confirmation" aria-labelledby="team-confirmation-title">
     {contextHolder}
@@ -319,37 +324,36 @@ export function AttendanceTeamConfirmationPanel({ user, periodId, onNavigate }: 
     {!teams.isLoading && !teams.isError && teams.data?.items.length === 0 && <Empty description="Không có tổ nào trong phạm vi của bạn ở kỳ này." />}
     {teamId && review.isLoading && <div className="content-loading"><Spin tip="Đang rà soát nguồn công tổ…" /></div>}
     {teamId && review.isError && <Alert type="error" showIcon message="Không tải được đối soát tổ" description={errorMessage(review.error)} action={<Button size="small" onClick={reload}>Tải lại</Button>} />}
-    {current && <div className="team-confirmation-stack">
-      <div className="team-confirmation-status">
-        <Tag color={current.state === "CONFIRMED" ? "success" : current.state === "STALE" ? "warning" : "processing"}>{current.state === "CONFIRMED" ? "Đã xác nhận" : current.state === "STALE" ? "Dữ liệu đã thay đổi — cần xác nhận lại" : "Chờ xác nhận"}</Tag>
-        <Text strong>{current.team.code} · {current.team.name}</Text>
-        <Text type="secondary">Kỳ {current.period.code} · Phiên bản xác nhận {current.revision}</Text>
-      </div>
-      <Descriptions className="team-confirmation-summary" bordered size="small" column={{ xs: 1, sm: 2, lg: 4 }} items={[
-        { key: "employees", label: "Nhân sự", children: current.summary.employees },
-        { key: "days", label: "Ca đã duyệt / đã xử lý", children: `${current.summary.scheduledDays} / ${current.summary.processedDays}` },
-        { key: "work", label: "Công / thời gian", children: `${current.summary.workUnits.toLocaleString("vi-VN")} · ${minutes(current.summary.workedMinutes)}` },
-        { key: "leave", label: "Nghỉ đã duyệt", children: `${current.summary.approvedLeaveRequests} hồ sơ · ${minutes(current.summary.leaveMinutes)}` },
-        { key: "overtime", label: "OT duyệt / đủ điều kiện", children: `${minutes(current.summary.overtimeApprovedMinutes)} / ${minutes(current.summary.overtimeEligibleMinutes)}` },
-        { key: "blockers", label: "Điều kiện chặn", children: <Tag color={current.blockers.length ? "error" : "success"}>{current.blockers.length}</Tag> },
-        { key: "warnings", label: "Cảnh báo", children: <Tag color={current.warnings.length ? "warning" : "success"}>{current.warnings.length}</Tag> },
-      ]} />
-      <div className="team-confirmation-columns">
-        <section className="team-confirmation-card" aria-labelledby="team-confirmation-blockers"><Title level={3} id="team-confirmation-blockers">Việc cần xử lý trước khi xác nhận</Title>{issues(current.blockers, "error", "Không có điều kiện chặn.", current, onNavigate, isAD)}</section>
-        <section className="team-confirmation-card" aria-labelledby="team-confirmation-warnings"><Title level={3} id="team-confirmation-warnings">Cảnh báo cần rà soát</Title>{current.warnings.length > 0 && <Alert type="warning" showIcon message="Cảnh báo không chặn xác nhận, nhưng Tổ trưởng phải xác nhận đã đọc." />}{issues(current.warnings, "warning", "Không có cảnh báo.", current, onNavigate, isAD)}</section>
-      </div>
-      <section className="team-confirmation-card" aria-labelledby="team-confirmation-collection">
-        <Title level={3} id="team-confirmation-collection">Căn cứ nguồn</Title>
-        <Descriptions size="small" column={{ xs: 1, md: 2 }} items={[
-          { key: "window", label: "Dữ liệu lượt quẹt được thu đến", children: vietnamTime(current.collection.until) },
-          { key: "required-batches", label: "Lô nguồn liên quan", children: current.collection.requiredBatchIds.length ? `${current.collection.requiredBatchIds.length} lô đã đối chiếu` : "Không có lượt quẹt; Admin vẫn phải ghi chứng từ căn cứ." },
-          { key: "coverage", label: "Xác nhận nguồn của Admin", span: 2, children: current.coverage ? <span><Tag color={current.coverage.valid ? "success" : "error"}>{current.coverage.valid ? "Đủ nguồn" : "Cần xác nhận lại"}</Tag> · Phiên bản {current.coverage.revision} · {current.coverage.actor.displayName} · {vietnamTime(current.coverage.createdAt)}<br />{vietnamTime(current.coverage.coveredFrom)} – {vietnamTime(current.coverage.coveredUntil)} · {current.coverage.reference}<br /><Text type="secondary">{current.coverage.reason}</Text><TechnicalDetails>{technicalValue("Xác nhận nguồn", current.coverage.id)}{technicalValue("Mã băm nguồn", current.coverage.sourceHash)}{current.coverage.batchIds.map(batchId => <div key={batchId}>{technicalValue("Lô nguồn", batchId)}</div>)}</TechnicalDetails></span> : <Text type="danger">Admin chưa xác nhận đủ nguồn theo chứng từ và khoảng bao phủ.</Text> },
-        ]} />
-        <div className="table-panel team-confirmation-batches"><Table rowKey="id" size="small" components={{ body: { wrapper: TableBody } }} columns={[{ title: "Tệp", dataIndex: "fileName", width: 350 }, { title: "Trạng thái", dataIndex: "status", width: 180, render: statusLabel }, { title: "Dòng", dataIndex: "totalRows", width: 90, align: "right" as const }, { title: "Thông tin kỹ thuật", width: 220, render: (_: unknown, batch) => <TechnicalDetails>{technicalValue("Lô nguồn", batch.id)}{technicalValue("Mã băm tệp", batch.fileHash)}</TechnicalDetails> }]} dataSource={current.collection.batches} pagination={false} scroll={{ x: 840 }} locale={{ emptyText: "Không có lô dữ liệu liên quan; không suy diễn dữ liệu, dùng chứng từ đã nêu." }} /></div>
-        <TechnicalDetails title="Chi tiết kỹ thuật căn cứ nguồn">{technicalValue("Mã băm căn cứ", current.collection.sourceHash)}{technicalValue("Thu từ", current.collection.from)}{technicalValue("Thu đến", current.collection.until)}</TechnicalDetails>
-      </section>
-      <EvidenceTables review={current} onNavigate={onNavigate} />
-      {isAD && <section className="team-confirmation-card" aria-labelledby="team-confirmation-coverage-form">
+    {current && (() => {
+      const today = vnToday();
+      const periodRunning = today <= current.period.dateTo;
+      const pending = pendingStepCount(current);
+      const last = current.history[0];
+      const frozen = current.period.status !== "OPEN";
+      const status = frozen
+        ? { type: "info" as const, message: `Kỳ công đã ${current.period.status === "LOCKED" ? "khóa" : "chốt"}: không cần xác nhận nữa`, description: last ? `Lần xác nhận gần nhất: ${last.actor.displayName}, lúc ${vietnamTime(last.confirmedAt)}. Trang này chỉ để xem lại.` : "Trang này chỉ để xem lại." }
+        : current.state === "CONFIRMED"
+        ? { type: "success" as const, message: "Đã xác nhận", description: last ? `${last.actor.displayName} xác nhận lúc ${vietnamTime(last.confirmedAt)}. Nếu dữ liệu thay đổi, tổ sẽ phải xác nhận lại.` : "Nguồn hiện hành đã được xác nhận." }
+        : current.canConfirm
+          ? { type: "info" as const, message: current.state === "STALE" ? "Dữ liệu đã thay đổi sau lần xác nhận trước: cần xác nhận lại" : "Sẵn sàng xác nhận", description: "Xem nhanh mục Cần xem qua, rồi bấm Xác nhận công tổ ở cuối trang." }
+          : periodRunning
+            ? { type: "warning" as const, message: `Kỳ công chưa kết thúc (đến hết ${shortDate(current.period.dateTo)}): chưa thể xác nhận`, description: pending ? `Có ${pending} việc có thể xử lý trước, xem bên dưới.` : "Quay lại sau khi kỳ kết thúc và Admin đã nhập đủ dữ liệu chấm công." }
+            : { type: "warning" as const, message: `Chưa thể xác nhận: còn ${pending} việc cần xử lý`, description: "Làm lần lượt các việc bên dưới. Xong việc nào thì bấm Tải lại để cập nhật." };
+      const facts = [`${current.summary.employees} người`, `${current.summary.processedDays}/${current.summary.scheduledDays} ca đã tính công`, `${current.summary.workUnits.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} công`, `OT được trả ${formatMinutes(current.summary.overtimeEligibleMinutes / 60)} giờ`];
+      return <div className="team-confirmation-stack">
+        <Alert className="team-confirmation-headline" type={status.type} showIcon message={status.message} description={<>
+          <div>{status.description}</div>
+          <div className="team-confirmation-facts"><Text strong>{current.team.name}</Text> · Kỳ {current.period.code} ({shortDate(current.period.dateFrom)} → {shortDate(current.period.dateTo)}) · {facts.join(" · ")}</div>
+        </>} />
+        {!frozen && current.state !== "CONFIRMED" && current.blockers.length > 0 && <section className="team-confirmation-card" aria-labelledby="team-confirmation-blockers">
+          <Title level={3} id="team-confirmation-blockers">Việc cần làm trước khi xác nhận</Title>
+          <ConfirmationSteps review={current} user={user} onNavigate={onNavigate} canViewRaw={isAD} />
+        </section>}
+        <section className="team-confirmation-card" aria-labelledby="team-confirmation-warnings">
+          <Title level={3} id="team-confirmation-warnings">Cần xem qua <Text type="secondary" className="team-confirmation-subtitle">không chặn xác nhận</Text></Title>
+          <WarningDigest review={current} />
+        </section>
+        {isAD && !frozen && <section className="team-confirmation-card" aria-labelledby="team-confirmation-coverage-form">
         <Title level={3} id="team-confirmation-coverage-form">Admin xác nhận đủ nguồn</Title>
         <Alert type="info" showIcon message="Ghi rõ chứng từ và lý do đã nhận đủ dữ liệu chấm công." description="Nhập giờ Việt Nam (UTC+07:00), bao gồm toàn bộ khoảng thời gian cần thu nhận dữ liệu ở trên. Nếu không có lượt chấm công, không chọn tệp nhưng vẫn phải ghi chứng từ." />
         <div className="team-confirmation-form">
@@ -362,19 +366,38 @@ export function AttendanceTeamConfirmationPanel({ user, periodId, onNavigate }: 
         </div>
         {coverage.isError && <Alert className="team-confirmation-feedback" type="error" showIcon message="Không xác nhận được đủ nguồn" description={errorMessage(coverage.error)} />}
       </section>}
-      {isTT && <section className="team-confirmation-card" aria-labelledby="team-confirmation-confirm-form">
-        <Title level={3} id="team-confirmation-confirm-form">TT xác nhận công tổ</Title>
-        {!current.canConfirm && <Alert type={current.state === "CONFIRMED" ? "info" : "warning"} showIcon message={current.state === "CONFIRMED" ? "Nguồn hiện hành đã được xác nhận" : "Chưa đủ điều kiện xác nhận"} description={current.state === "CONFIRMED" ? "Khi dữ liệu thay đổi, trạng thái sẽ tự chuyển thành cần xác nhận lại; hãy rà soát trước khi xác nhận phiên bản mới." : "Khắc phục toàn bộ điều kiện chặn, rồi tải lại trước khi xác nhận."} />}
-        <div className="team-confirmation-confirm-form">
-          <Checkbox checked={reviewed} onChange={event => setReviewed(event.target.checked)}>Tôi đã rà soát toàn bộ bằng chứng công, OT, nghỉ, giải trình và căn cứ nguồn ở trên.</Checkbox>
-          <Checkbox checked={warningsAcknowledged} onChange={event => setWarningsAcknowledged(event.target.checked)}>Tôi đã đọc và chấp nhận các cảnh báo hiện có (nếu có).</Checkbox>
-          <label>Ghi chú (tùy chọn)<TextArea value={note} maxLength={2000} rows={3} onChange={event => setNote(event.target.value)} aria-label="Ghi chú xác nhận tổ" /></label>
-          <div className="team-confirmation-form-actions"><Button type="primary" loading={confirm.isPending} disabled={!canSubmit} onClick={() => confirm.mutate()}>Xác nhận công tổ</Button></div>
-        </div>
-        {confirm.isError && <Alert className="team-confirmation-feedback" type="error" showIcon message="Không xác nhận được công tổ" description={errorMessage(confirm.error)} />}
-      </section>}
-      {!isAD && !isTT && <Alert type="info" showIcon message="Chế độ chỉ đọc" description="QĐ/KT chỉ xem đối soát và lịch sử xác nhận; không có thao tác xác nhận hoặc chốt/khóa kỳ tại đây." />}
-      <section className="team-confirmation-card" aria-labelledby="team-confirmation-history"><Title level={3} id="team-confirmation-history">Lịch sử xác nhận bất biến</Title><div className="table-panel"><Table<TeamConfirmationReview["history"][number]> rowKey="id" size="small" components={{ body: { wrapper: TableBody } }} columns={[{ title: "Phiên bản", dataIndex: "revision", width: 110, align: "right" }, { title: "Người xác nhận", width: 220, render: (_, row) => row.actor.displayName }, { title: "Thời điểm", dataIndex: "confirmedAt", width: 190, render: vietnamTime }, { title: "Ghi chú", dataIndex: "note", width: 350, render: value => value || "—" }, { title: "Thông tin kỹ thuật", width: 220, render: (_, row) => <TechnicalDetails>{technicalValue("Xác nhận", row.id)}{technicalValue("Mã băm nguồn", row.sourceHash)}</TechnicalDetails> }]} dataSource={current.history} pagination={false} scroll={{ x: 930 }} locale={{ emptyText: "Chưa có lần xác nhận nào." }} /></div></section>
-    </div>}
+        {isTT && !frozen && current.state !== "CONFIRMED" && <section className="team-confirmation-card" aria-labelledby="team-confirmation-confirm-form">
+          <Title level={3} id="team-confirmation-confirm-form">Xác nhận công tổ</Title>
+          <div className="team-confirmation-confirm-form">
+            <Checkbox checked={reviewed} disabled={!current.canConfirm} onChange={event => setReviewed(event.target.checked)}>Tôi đã xem các mục trên và xác nhận công, OT của tổ là đúng.</Checkbox>
+            <TextArea value={note} maxLength={2000} rows={2} placeholder="Ghi chú (không bắt buộc)" disabled={!current.canConfirm} onChange={event => setNote(event.target.value)} aria-label="Ghi chú xác nhận tổ" />
+            <div className="team-confirmation-form-actions"><Button type="primary" loading={confirm.isPending} disabled={!canSubmit} onClick={() => confirm.mutate()}>Xác nhận công tổ</Button></div>
+            {!current.canConfirm && <Text type="secondary">Nút sẽ bật khi đã xong các việc ở mục trên.</Text>}
+          </div>
+          {confirm.isError && <Alert className="team-confirmation-feedback" type="error" showIcon message="Không xác nhận được công tổ" description={errorMessage(confirm.error)} />}
+        </section>}
+        {!isAD && !isTT && <Text type="secondary">Bạn chỉ có quyền xem. Tổ trưởng là người xác nhận công tổ.</Text>}
+        <Collapse className="team-confirmation-more" ghost items={[
+          { key: "summary", label: "Số liệu chi tiết của tổ", children: <Descriptions className="team-confirmation-summary" bordered size="small" column={{ xs: 1, sm: 2, lg: 4 }} items={[
+        { key: "employees", label: "Nhân sự", children: current.summary.employees },
+        { key: "days", label: "Ca đã duyệt / đã xử lý", children: `${current.summary.scheduledDays} / ${current.summary.processedDays}` },
+        { key: "work", label: "Công / thời gian", children: `${current.summary.workUnits.toLocaleString("vi-VN")} · ${minutes(current.summary.workedMinutes)}` },
+        { key: "leave", label: "Nghỉ đã duyệt", children: `${current.summary.approvedLeaveRequests} hồ sơ · ${minutes(current.summary.leaveMinutes)}` },
+        { key: "overtime", label: "OT duyệt / đủ điều kiện", children: `${minutes(current.summary.overtimeApprovedMinutes)} / ${minutes(current.summary.overtimeEligibleMinutes)}` },
+        { key: "blockers", label: "Điều kiện chặn", children: <Tag color={current.blockers.length ? "error" : "success"}>{current.blockers.length}</Tag> },
+        { key: "warnings", label: "Cảnh báo", children: <Tag color={current.warnings.length ? "warning" : "success"}>{current.warnings.length}</Tag> },
+      ]} /> },
+          { key: "source", label: "Tệp chấm công và xác nhận nguồn của Admin", children: <><Descriptions size="small" column={{ xs: 1, md: 2 }} items={[
+          { key: "window", label: "Dữ liệu lượt quẹt được thu đến", children: vietnamTime(current.collection.until) },
+          { key: "required-batches", label: "Lô nguồn liên quan", children: current.collection.requiredBatchIds.length ? `${current.collection.requiredBatchIds.length} lô đã đối chiếu` : "Không có lượt quẹt; Admin vẫn phải ghi chứng từ căn cứ." },
+          { key: "coverage", label: "Xác nhận nguồn của Admin", span: 2, children: current.coverage ? <span><Tag color={current.coverage.valid ? "success" : "error"}>{current.coverage.valid ? "Đủ nguồn" : "Cần xác nhận lại"}</Tag> · Phiên bản {current.coverage.revision} · {current.coverage.actor.displayName} · {vietnamTime(current.coverage.createdAt)}<br />{vietnamTime(current.coverage.coveredFrom)} – {vietnamTime(current.coverage.coveredUntil)} · {current.coverage.reference}<br /><Text type="secondary">{current.coverage.reason}</Text><TechnicalDetails>{technicalValue("Xác nhận nguồn", current.coverage.id)}{technicalValue("Mã băm nguồn", current.coverage.sourceHash)}{current.coverage.batchIds.map(batchId => <div key={batchId}>{technicalValue("Lô nguồn", batchId)}</div>)}</TechnicalDetails></span> : <Text type="danger">Admin chưa xác nhận đủ nguồn theo chứng từ và khoảng bao phủ.</Text> },
+        ]} />
+        <div className="table-panel team-confirmation-batches"><Table rowKey="id" size="small" components={{ body: { wrapper: TableBody } }} columns={[{ title: "Tệp", dataIndex: "fileName", width: 350 }, { title: "Trạng thái", dataIndex: "status", width: 180, render: statusLabel }, { title: "Dòng", dataIndex: "totalRows", width: 90, align: "right" as const }, { title: "Thông tin kỹ thuật", width: 220, render: (_: unknown, batch) => <TechnicalDetails>{technicalValue("Lô nguồn", batch.id)}{technicalValue("Mã băm tệp", batch.fileHash)}</TechnicalDetails> }]} dataSource={current.collection.batches} pagination={false} scroll={{ x: 840 }} locale={{ emptyText: "Không có lô dữ liệu liên quan; không suy diễn dữ liệu, dùng chứng từ đã nêu." }} /></div>
+        <TechnicalDetails title="Chi tiết kỹ thuật căn cứ nguồn">{technicalValue("Mã băm căn cứ", current.collection.sourceHash)}{technicalValue("Thu từ", current.collection.from)}{technicalValue("Thu đến", current.collection.until)}</TechnicalDetails></> },
+          { key: "evidence", label: "Bảng công, OT, nghỉ và giải trình từng ngày", children: <EvidenceTables review={current} onNavigate={onNavigate} /> },
+          { key: "history", label: `Lịch sử xác nhận (${current.history.length})`, children: <div className="table-panel"><Table<TeamConfirmationReview["history"][number]> rowKey="id" size="small" components={{ body: { wrapper: TableBody } }} columns={[{ title: "Phiên bản", dataIndex: "revision", width: 110, align: "right" }, { title: "Người xác nhận", width: 220, render: (_, row) => row.actor.displayName }, { title: "Thời điểm", dataIndex: "confirmedAt", width: 190, render: vietnamTime }, { title: "Ghi chú", dataIndex: "note", width: 350, render: value => value || "—" }, { title: "Thông tin kỹ thuật", width: 220, render: (_, row) => <TechnicalDetails>{technicalValue("Xác nhận", row.id)}{technicalValue("Mã băm nguồn", row.sourceHash)}</TechnicalDetails> }]} dataSource={current.history} pagination={false} scroll={{ x: 930 }} locale={{ emptyText: "Chưa có lần xác nhận nào." }} /></div> },
+        ]} />
+      </div>;
+    })()}
   </section>;
 }

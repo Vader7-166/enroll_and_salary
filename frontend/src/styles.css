@@ -789,3 +789,23 @@ button.ant-btn:not(:disabled):focus-visible, input.ant-input:focus-visible, .ant
   .handbook-actions { display: grid; }
   .handbook-actions .ant-btn { width: 100%; height: auto; min-height: 44px; white-space: normal; }
 }
+.issue-bucket > div { margin-top: 2px; }
+.issue-bucket-people { margin-top: 4px; font-size: 13px; }
+.issue-bucket-people > summary { width: fit-content; cursor: pointer; color: var(--primary); padding-block: 4px; }
+.issue-bucket-people ul { display: grid; gap: 2px; margin: 4px 0 0; padding-left: 20px; }
+.team-confirmation-headline .ant-alert-message { font-weight: 600; font-size: 16px; }
+.team-confirmation-facts { margin-top: 6px; color: var(--secondary); }
+.team-confirmation-subtitle { font-size: 13px; font-weight: 400; margin-left: 6px; }
+.confirm-steps { display: grid; gap: 12px; }
+.confirm-step { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--divider); border-radius: var(--radius); background: var(--canvas); }
+.confirm-step-mine { border-color: var(--primary); }
+.confirm-step-wait { background: transparent; border-style: dashed; }
+.confirm-step-head { display: flex; gap: 10px; align-items: flex-start; }
+.confirm-step-number { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--primary); color: #fff; font-size: 13px; font-weight: 600; }
+.confirm-step-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
+.confirm-step-how { margin: 0; padding-left: 20px; display: grid; gap: 2px; }
+.confirm-step-people ul, .warning-digest ul { margin: 2px 0 0; padding-left: 20px; }
+.confirm-step-people details > summary, .warning-digest details > summary { width: fit-content; cursor: pointer; color: var(--primary); }
+.confirm-step > .ant-btn { justify-self: start; }
+.warning-digest { display: grid; gap: 6px; margin: 0; padding-left: 20px; }
+.team-confirmation-more { margin-top: 4px; }

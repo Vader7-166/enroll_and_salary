@@ -56,6 +56,7 @@
     "demo:accounts": "node scripts/demo-accounts.cjs",
     "demo:setup": "node scripts/demo-setup.cjs",
     "demo:flow": "node scripts/demo-flow.cjs",
+    "demo:reset": "node scripts/demo-reset.cjs",
     "verify:audit": "npm run build --workspace backend && node --test backend/test/audit-search.test.cjs",
     "verify:cache": "npm run build --workspace backend && node --test backend/test/reference-cache.test.cjs",
     "verify:notifications": "npm run build --workspace backend && node --test backend/test/notifications.test.cjs",
