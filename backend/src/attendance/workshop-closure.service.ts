@@ -11,7 +11,7 @@ import type { WorkshopClosureDto, WorkshopReviewQuery, WorkshopReturnDto } from 
 import { workshopCrossChecks } from "./workshop-cross-checks";
 
 type Db = Prisma.TransactionClient;
-type TeamIssue = { code: string; message: string; employeeId?: string; workDate?: string; sourceId?: string };
+type TeamIssue = { code: string; message: string; employeeId?: string; workDate?: string; sourceId?: string; flags?: string[]; minutes?: number; lateMinutes?: number; earlyMinutes?: number };
 type ClosureIssue = TeamIssue & { teamOrgUnitId?: string; teamName?: string; employeeCode?: string; employeeName?: string };
 
 const DAY = 86_400_000;

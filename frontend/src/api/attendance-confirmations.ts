@@ -15,6 +15,13 @@ export interface TeamConfirmationIssue {
   employeeId?: string;
   workDate?: string;
   sourceId?: string;
+  /** Cờ ngoại lệ của ngày công/OT (chỉ có ở cảnh báo ngoại lệ). */
+  flags?: string[];
+  /** Số phút làm ngoài khoảng OT đã duyệt (cảnh báo OT). */
+  minutes?: number;
+  /** Số phút đi muộn / về sớm (cảnh báo ngoại lệ công). */
+  lateMinutes?: number;
+  earlyMinutes?: number;
 }
 
 export interface TeamConfirmationActor {

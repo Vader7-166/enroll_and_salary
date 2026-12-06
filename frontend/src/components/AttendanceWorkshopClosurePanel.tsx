@@ -12,6 +12,7 @@ import type { WorkshopClosureHistory, WorkshopClosureInput, WorkshopClosureIssue
 import { TeamConfirmationEvidence } from "./AttendanceTeamConfirmationPanel";
 import type { TeamConfirmationNavigationTarget } from "./AttendanceTeamConfirmationPanel";
 import { TechnicalDetails } from "./TechnicalDetails";
+import { FLAG_LABELS, IssueBucketSummary, partitionIssues } from "./IssueBuckets";
 import { formatMinutes } from "../format";
 import { unitSearchProps } from "../search";
 
@@ -102,16 +103,19 @@ export function AttendanceWorkshopClosurePanel({ user, periodId, initialWorkshop
     { title: "Việc cần xử lý / cảnh báo", width: 180, render: (_, row) => <Space wrap><Tag color={row.blockers.length ? "error" : "success"}>{row.blockers.length} chặn</Tag><Tag color={row.warnings.length ? "warning" : "default"}>{row.warnings.length} cảnh báo</Tag></Space> },
     { title: "Đối soát", width: 130, render: (_, row) => <Button size="small" onClick={() => setTeamId(row.team.id)}>Rà soát tổ</Button> },
   ];
-  const showIssues = (items: WorkshopClosureIssue[]) => {
+  const showIssues = (items: WorkshopClosureIssue[], color: "error" | "warning") => {
     const groups = new Map<string, WorkshopClosureIssue[]>();
     for (const issue of items) { const key = issue.teamOrgUnitId ?? "workshop"; const group = groups.get(key); if (group) group.push(issue); else groups.set(key, [issue]); }
-    return <ul className="team-confirmation-issues">{[...groups].map(([id, records]) => <li key={id}>
+    return <ul className="team-confirmation-issues">{[...groups].map(([id, records]) => { const { single, buckets, largeUnapproved } = partitionIssues(records); const located = single.filter(issue => issue.employeeCode || issue.workDate); return <li key={id}>
       <Text strong>{records[0].teamName ?? current?.teams.find(row => row.team.id === id)?.team.name ?? "Điều kiện chung"}</Text>
       <div>{[...new Set(records.map(issue => blockerLabels[issue.code] ?? "Cần rà soát căn cứ công trước khi chốt"))].join("; ")}.</div>
-      {records.some(issue => issue.employeeCode || issue.workDate) && <ul>{records.filter(issue => issue.employeeCode || issue.workDate).map((issue, index) => <li key={index}>{[issue.employeeCode, issue.employeeName].filter(Boolean).join(" · ")}{issue.workDate ? ` · Ngày công ${issue.workDate}` : ""} · {blockerLabels[issue.code] ?? "Cần rà soát nguồn liên quan"}</li>)}</ul>}
+      {(located.length > 0 || buckets.length > 0) && <ul>{located.map((issue, index) => <li key={index}>{[issue.employeeCode, issue.employeeName].filter(Boolean).join(" · ")}{issue.workDate ? ` · Ngày công ${issue.workDate}` : ""} · {blockerLabels[issue.code] ?? "Cần rà soát nguồn liên quan"}{issue.flags?.length ? ` (${issue.flags.map(flag => FLAG_LABELS[flag] ?? flag).join(", ")}${issue.minutes ? ` ${formatMinutes(issue.minutes)} phút` : ""})` : ""}</li>)}
+        {buckets.map(bucket => <IssueBucketSummary key={bucket.key} bucket={bucket} color={color} largeUnapproved={largeUnapproved}
+          title={bucket.routine ? "Làm ngoài khoảng duyệt" : blockerLabels[bucket.code] ?? "Cần rà soát nguồn liên quan"}
+          person={issue => [issue.employeeCode, issue.employeeName].filter(Boolean).join(" · ") || undefined} />)}</ul>}
       {id !== "workshop" && <Button type="link" size="small" onClick={() => setTeamId(id)}>Xem nhân viên, ngày công và nguồn liên quan</Button>}
       <TechnicalDetails><pre>{JSON.stringify(records, null, 2)}</pre></TechnicalDetails>
-    </li>)}</ul>;
+    </li>; })}</ul>;
   };
   return <section className="team-confirmation workshop-closure" aria-labelledby="workshop-closure-title">
 
@@ -133,9 +137,9 @@ export function AttendanceWorkshopClosurePanel({ user, periodId, initialWorkshop
         { key: "warnings", label: "Cảnh báo", children: current.warnings.length },
       ]} />
       {current.state === "STALE" && <Alert showIcon type="warning" message="Nguồn đã thay đổi sau lần chốt trước" description="Đối chiếu lại nguồn, xử lý công và xác nhận lại các tổ bị ảnh hưởng. Bản chốt cũ vẫn được lưu trong lịch sử." />}
-      <section className="team-confirmation-card"><Title level={3}>Việc cần xử lý trước khi chốt</Title>{current.blockers.length ? showIssues(current.blockers) : <Text type="secondary">Không còn điều kiện chặn.</Text>}</section>
+      <section className="team-confirmation-card"><Title level={3}>Việc cần xử lý trước khi chốt</Title>{current.blockers.length ? showIssues(current.blockers, "error") : <Text type="secondary">Không còn điều kiện chặn.</Text>}</section>
       <div className="table-panel" role="region" tabIndex={0} aria-label="Tổng hợp xác nhận các tổ"><Table<WorkshopClosureTeam> rowKey={row => row.team.id} components={{ body: { wrapper: TableBody } }} size="small" columns={teamColumns} dataSource={current.teams} scroll={{ x: 1355 }} pagination={{ pageSize: 20, showSizeChanger: false }} locale={{ emptyText: "Không có tổ có công cần chốt." }} /></div>
-      {current.warnings.length > 0 && <section className="team-confirmation-card"><Title level={3}>Cảnh báo cần Quản đốc rà soát</Title><Alert type="warning" showIcon message={`${current.warnings.length} cảnh báo cần đọc và xác nhận`} description="Cảnh báo không tự động chặn chốt. Đối chiếu nhân viên, ngày công và nguồn liên quan trước khi quyết định." />{showIssues(current.warnings)}</section>}
+      {current.warnings.length > 0 && <section className="team-confirmation-card"><Title level={3}>Cảnh báo cần Quản đốc rà soát</Title><Alert type="warning" showIcon message={`${current.warnings.length} cảnh báo cần đọc và xác nhận`} description="Cảnh báo không tự động chặn chốt. Đối chiếu nhân viên, ngày công và nguồn liên quan trước khi quyết định." />{showIssues(current.warnings, "warning")}</section>}
       {isQD ? <section className="team-confirmation-card workshop-closure-actions"><Title level={3}>Quyết định của Quản đốc</Title>
         {current.state !== "CLOSED" && <div className="team-confirmation-confirm-form">
           <Checkbox checked={reviewed} onChange={event => setReviewed(event.target.checked)} disabled={!current.canClose || busy}>Tôi đã đối chiếu công, OT, nghỉ, giải trình và xác nhận của tất cả tổ.</Checkbox>

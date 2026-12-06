@@ -37,7 +37,8 @@ function actualEvidence(value:unknown) {
   const sorted=<T>(rows:T[])=>[...rows].sort((a,b)=>canonical(a).localeCompare(canonical(b)));
   return {...evidence,flags:[...(evidence.flags??[])].sort(),requests:sorted(evidence.requests??[]),punchIds:[...(evidence.punchIds??[])].sort(),pairs:sorted(evidence.pairs??[]),segments:sorted(evidence.segments??[])};
 }
-export interface Issue {code:string;message:string;employeeId?:string;workDate?:string;sourceId?:string;}
+/** flags: cờ ngoại lệ của ngày công/OT; minutes: số phút làm ngoài khoảng OT đã duyệt (cảnh báo OT); lateMinutes/earlyMinutes: phút đi muộn/về sớm (cảnh báo công), để giao diện gom và tách lệch lớn/nhỏ. */
+export interface Issue {code:string;message:string;employeeId?:string;workDate?:string;sourceId?:string;flags?:string[];minutes?:number;lateMinutes?:number;earlyMinutes?:number;}
 export interface AccessItem {employeeId:string;orgUnitId:string;workDate:string;sourceDates:string[];}
 @Injectable()
 export class TeamConfirmationService {
@@ -183,7 +184,7 @@ export class TeamConfirmationService {
         if(stored.periodId!==period.id||hash(saved)!==hash(dayValue(projected.day))||hash(leaveValue(stored.leave as Partial<LeaveAttendance>))!==hash(leaveValue(projected.leave))||hash(stored.rules)!==hash(rules.get(key(s.workDate)))) block("STALE_ATTENDANCE","Kết quả công không khớp nguồn hiện tại; cần xử lý lại.",extra);
         if(Number(stored.workUnits)<0||Number(stored.workUnits)>1) block("INVALID_WORK_UNITS","Công quy đổi âm hoặc vượt một công/ngày.",extra);
         if(stored.status==="ERR"&&!adjustments.some(a=>a.id===stored.adjustmentId)) block("UNEXPLAINED_ERROR","Ngày công ERR chưa có giải trình được duyệt.",extra);
-        else if(stored.flags.length||stored.status==="ERR") warn("ATTENDANCE_EXCEPTION","Ngoại lệ công cần TT rà soát: "+stored.flags.join(", "),extra);
+        else if(stored.flags.length||stored.status==="ERR") warn("ATTENDANCE_EXCEPTION","Ngoại lệ công cần TT rà soát: "+stored.flags.join(", "),{...extra,flags:[...stored.flags].sort(),lateMinutes:stored.lateMinutes||undefined,earlyMinutes:stored.earlyMinutes||undefined});
         const person=byPerson.get(s.employeeId);
         if(person&&(person.hireDate>s.workDate||(person.terminationDate?person.terminationDate<=s.workDate:person.status!=="ACTIVE")))block("EMPLOYMENT_INVALID","Phát sinh công ngoài thời gian làm việc của nhân sự.",extra);
       }
@@ -198,7 +199,7 @@ export class TeamConfirmationService {
       const {employeeId,orgUnitId,...expectedEvidence}=expected;
       if(!saved||saved.periodId!==period.id||hash(actualValue({...saved,...Object.fromEntries(["requestedMinutes","approvedMinutes","actualMinutes","eligibleMinutes","dayMinutes","nightMinutes","unapprovedMinutes","unworkedApprovedMinutes"].map(k=>[k,Number(saved[k as keyof typeof saved])]))} as unknown as ComputedActual))!==hash(actualValue(expected))||hash(actualEvidence(saved.evidence))!==hash(actualEvidence({...expectedEvidence,rules:rules.get(expected.workDate)}))) block("STALE_OVERTIME","OT thực tế chưa khớp đề nghị/quẹt/giải trình; cần xử lý lại công.",extra);
       if(expected.flags.some(f=>["MISSING_IN","MISSING_OUT","INVALID_PAIR","AMBIGUOUS","UNMATCHED_PUNCH","AWAITING_PUNCHES"].includes(f))&&!saved?.adjustmentId) block("OVERTIME_ERROR","OT còn thiếu/mơ hồ lượt quẹt chưa có giải trình được duyệt.",extra);
-      else if(expected.flags.length)warn("OVERTIME_EXCEPTION","Ngoại lệ OT cần rà soát: "+expected.flags.join(", "),extra);
+      else if(expected.flags.length)warn("OVERTIME_EXCEPTION","Ngoại lệ OT cần rà soát: "+expected.flags.join(", "),{...extra,flags:[...expected.flags].sort(),minutes:Number(expected.unapprovedMinutes)});
       otRows.push({employeeId:expected.employeeId,workDate:expected.workDate,...actualValue(expected),requestIds:expected.requests.map(r=>r.id)});
     }
     const inPeriod=(d:Date)=>d>=from&&d<=to;
