@@ -12,11 +12,11 @@ services:
     healthCheckPath: /api/health
     autoDeploy: true
     envVars:
-      # Neon DIRECT connection string (host without "-pooler"), e.g.
-      # postgresql://USER:PASS@ep-xxx.ap-southeast-1.aws.neon.tech/hrtp?sslmode=require&connection_limit=5&connect_timeout=15&pool_timeout=15
+      # Neon DIRECT connection string (DATABASE_URL_UNPOOLED in .env.local, host without "-pooler") plus
+      # &connection_limit=5&connect_timeout=15&pool_timeout=15. Direct, not pooled: daily jobs hold a session advisory lock.
       - key: DATABASE_URL
         sync: false
-      # openssl rand -base64 32. Keep a copy: it decrypts stored contracts and payroll profiles.
+      # The HR_DATA_KEY that encrypted the data already in the database (the root .env one for the demo copy).
       - key: HR_DATA_KEY
         sync: false
       # Exact public origin of this service, e.g. https://hrtp.onrender.com
