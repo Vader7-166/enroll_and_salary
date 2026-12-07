@@ -1,0 +1,32 @@
+# Render Blueprint: New > Blueprint, pick this repository.
+# One Docker web service serves the API (/api) and the built SPA on the same origin.
+# The database lives outside Render (Neon); see deploy/render/README.md.
+services:
+  - type: web
+    name: hrtp
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./deploy/render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      # Neon DIRECT connection string (host without "-pooler"), e.g.
+      # postgresql://USER:PASS@ep-xxx.ap-southeast-1.aws.neon.tech/hrtp?sslmode=require&connection_limit=5&connect_timeout=15&pool_timeout=15
+      - key: DATABASE_URL
+        sync: false
+      # openssl rand -base64 32. Keep a copy: it decrypts stored contracts and payroll profiles.
+      - key: HR_DATA_KEY
+        sync: false
+      # Exact public origin of this service, e.g. https://hrtp.onrender.com
+      - key: WEB_ORIGINS
+        sync: false
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: HOST
+        value: 0.0.0.0
+      - key: TZ
+        value: Asia/Ho_Chi_Minh
+      - key: AI_BUSINESS_ASSISTANT_ENABLED
+        value: "false"
